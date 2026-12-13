@@ -63,12 +63,12 @@ public final class MainActivity extends Activity {
         Button base=button(opts,"30 base");base.setOnClickListener(v->{lab.baseChoice=(lab.baseChoice+1)%Lab.BASE.length;base.setText(Lab.BASE[lab.baseChoice]+" base");});
         Button mult=button(opts,"FG ×2");mult.setOnClickListener(v->{lab.multChoice=(lab.multChoice+1)%3;mult.setText("FG ×"+(lab.multChoice+2));});
         LinearLayout perf=new LinearLayout(this);top.addView(perf);
-        Button shader=button(perf,"Shader Auto");shader.setOnClickListener(v->{lab.wantShader=(lab.wantShader+1)%5;shader.setText(Lab.SHADER_BUTTON[lab.wantShader]);});
+        Button shader=button(perf,"Shader Auto");shader.setOnClickListener(v->{lab.wantShader=(lab.wantShader+1)%7;shader.setText(Lab.SHADER_BUTTON[lab.wantShader]);});
         Button cpu=button(perf,"U: CPU");cpu.setOnClickListener(v->{lab.wantCpuLights=!lab.wantCpuLights;cpu.setText(lab.wantCpuLights?"U: CPU":"U: GLSL");});
         Button gather=button(perf,"U: old");gather.setOnClickListener(v->{lab.wantFastGather=!lab.wantFastGather;gather.setText(lab.wantFastGather?"U: fast":"U: old");});
-        Button pacing=button(perf,"Pace v15");pacing.setOnClickListener(v->{lab.wantNewPace=!lab.wantNewPace;pacing.setText(lab.wantNewPace?"Pace v15":"Pace v14");});
+        Button pacing=button(perf,"Pace v15");pacing.setOnClickListener(v->{lab.wantPace=(lab.wantPace+1)%3;pacing.setText(new String[]{"Pace v15","Pace even","Pace v14"}[lab.wantPace]);});
         Button dyn=button(perf,"Dyn SR on");dyn.setOnClickListener(v->{lab.wantDynamicSR=!lab.wantDynamicSR;dyn.setText(lab.wantDynamicSR?"Dyn SR on":"Dyn SR off");});
-        Button reportBtn=button(perf,"Results");reportBtn.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("MobFGSR v17 measurements").setMessage(lab.lastReport).setPositiveButton("OK",null).setNeutralButton("Copy",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(android.content.ClipData.newPlainText("MobFGSR",lab.lastReport));}).show());
+        Button reportBtn=button(perf,"Results");reportBtn.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("MobFGSR v18 measurements").setMessage(lab.lastReport).setPositiveButton("OK",null).setNeutralButton("Copy",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(android.content.ClipData.newPlainText("MobFGSR",lab.lastReport));}).show());
         root.addView(surface,new LinearLayout.LayoutParams(-1,0,1));
         surface.setOnTouchListener((v,e)->{if(e.getActionMasked()==MotionEvent.ACTION_DOWN){lastTouch=e.getX();return true;} if(e.getActionMasked()==MotionEvent.ACTION_MOVE){lab.yaw+= (e.getX()-lastTouch)*0.004f;lastTouch=e.getX();return true;}return true;});
         setContentView(root);
@@ -85,14 +85,15 @@ public final class MainActivity extends Activity {
         volatile boolean benchmarkRunning,cancelBench,strictRequested;
         boolean strictRunning=false,strictStress=false,strictCpuSaved,strictGatherSaved;
         int strictIndex,strictThermalMin,strictThermalMax,strictBatteryMin,strictBatteryMax;
-        final double[][][] strictWall=new double[4][9][3],strictGpu=new double[4][9][3];
-        final double[] candidateMse=new double[4],candidateSsim=new double[4],tierMse=new double[3],tierSsim=new double[3];
+        final double[][][] strictWall=new double[3][9][3],strictGpu=new double[3][9][3];
+        final double[] candidateMse=new double[3],candidateSsim=new double[3],realMse=new double[3],realSsim=new double[3],tierMse=new double[4],tierSsim=new double[4];
+        double sampleRealMse,sampleRealSsim;
         int strictQualityIndex=0,strictWinner=0,savedVariant=0,savedWantShader=0,calibratedVariant=0;
         boolean strictQuality=false,liveTrusted=false;int rejectedTimers=0;double cadence=0;
         String calibrationKey="",driverVersion="";volatile int wantShader=0;int appliedShader=-1,activeVariant=0;
-        static final String[] SHADER_BUTTON={"Shader Auto","Legacy v14","Universal","Spec GLSL","Spec CPU"};
-        static final String[] VARIANT={"Legacy v14","Universal CPU/old","Spec GLSL","Spec CPU"};
-        int legacyProgram,universalProgram;final int[] specGLSL=new int[3],specCPU=new int[3];
+        static final String[] SHADER_BUTTON={"Shader Auto","Legacy v14","Universal","Spec GLSL","Spec CPU","Depth CPU","Fused CPU"};
+        static final String[] VARIANT={"Legacy v14","Universal CPU/old","Spec GLSL","Spec CPU","Depth CPU","Fused CPU"};
+        int legacyProgram,universalProgram,depthFG,depthSR,fusedSR;final int[] specGLSL=new int[3],specCPU=new int[3];
         final java.util.HashMap<Integer,java.util.HashMap<String,Integer>> uniformMaps=new java.util.HashMap<>();
         String strictHeader="";
         int resApplied=-1,objApplied=-1,detailApplied=-1,lightApplied=-1,baseApplied=-1,multApplied=-1;
@@ -107,6 +108,7 @@ public final class MainActivity extends Activity {
         int queryId;
         volatile boolean wantCpuLights=true,wantFastGather=false,wantNewPace=true,wantDynamicSR=true;
         boolean cpuLights=true,fastGather=false,newPace=true,dynamicSR=true;
+        volatile int wantPace=0;int appliedPace=0,shortFrames=0;
         volatile String lastReport="No results yet";
         final FrameControl.Clock clock=new FrameControl.Clock();
         final FrameControl.Policy policy=new FrameControl.Policy();
@@ -129,7 +131,7 @@ public final class MainActivity extends Activity {
         boolean history=false,failed=false,instancing=true;
         int meshVbo,instanceVbo,quadVbo,quadVao,dummyTex; int coverage=0; String renderer="";
         int uniformFallback,uniformId;
-        Target nativeT,fgL,fgH,fg75; Target[] low=new Target[2],high=new Target[2];
+        Target nativeT,fgL,fgH,fg75,fg875; Target[] low=new Target[2],high=new Target[2];
         float realTime,realYaw,oldJx,oldJy;
         long start,lastTick,reportStart,lastSwitch; int frames,reals,over,under,changes,late,jitterSequence;
         final double[] intervals=new double[120]; int intervalN=0,intervalPos=0;
@@ -162,11 +164,12 @@ public final class MainActivity extends Activity {
         public void onSurfaceCreated(GL10 g,EGLConfig config){
             try{failed=false; uniformCache.clear();uniformMaps.clear();legacyProgram=program(ShaderBank.LEGACY_VS,ShaderBank.LEGACY_FS);universalProgram=program(VS,FS);
                 for(int k=0;k<3;k++){specGLSL[k]=program(ShaderBank.VS[k],ShaderBank.GLSL[k]);specCPU[k]=program(ShaderBank.VS[k],ShaderBank.CPU[k]);}
+                depthFG=program(ShaderBank.VS[1],ShaderBank.DEPTH1);depthSR=program(ShaderBank.VS[2],ShaderBank.DEPTH2);fusedSR=program(ShaderBank.VS[2],ShaderBank.FUSED2);
                 activeVariant=0;scene=legacyProgram;appliedShader=-1;liveTrusted=false;blit=program(QUAD,BLIT);errorBlit=program(QUAD,ERROR_BLIT);int[] q=new int[1];GLES30.glGenVertexArrays(1,q,0);vao=q[0];GLES30.glBindVertexArray(vao);
                 setupMesh(); instancing=true; coverage=0; renderer=GLES30.glGetString(GLES30.GL_RENDERER);driverVersion=GLES30.glGetString(GLES30.GL_VERSION);
                 checkGL("vertex setup");resApplied=-1;detailApplied=-1;objApplied=-1;lightApplied=-1;nextDue=0;lastEmit=0;benchmarkRunning=false;strictRunning=false;strictRequested=false;probeTimer();
                 // All textures and buffers from a lost context are invalid.
-                nativeT=fgL=fgH=fg75=null;low=new Target[2];lowReduced=new Target[2];high=new Target[2];lastLow=null;history=false;lastMode=-1;lightColorsReady=false;lightTime=Float.NaN;clock.reset();
+                nativeT=fgL=fgH=fg75=fg875=null;low=new Target[2];lowReduced=new Target[2];high=new Target[2];lastLow=null;history=false;lastMode=-1;lightColorsReady=false;lightTime=Float.NaN;clock.reset();
                 start=System.nanoTime();lastTick=0;reportStart=start;owner.report("OpenGL ES: "+GLES30.glGetString(GLES30.GL_RENDERER));
             }catch(Exception ex){failed=true;owner.report("GPU initialization error: "+ex.getMessage());}
         }
@@ -175,10 +178,10 @@ public final class MainActivity extends Activity {
             }catch(Exception ex){failed=true;owner.report("GPU framebuffer error: "+ex.getMessage());}
         }
         void allocateTargets(){
-                if(nativeT!=null){nativeT.free();fgL.free();fgH.free();fg75.free();for(Target t:low)t.free();for(Target t:lowReduced)if(t!=null)t.free();for(Target t:high)t.free();}
+                if(nativeT!=null){nativeT.free();fgL.free();fgH.free();fg75.free();fg875.free();for(Target t:low)t.free();for(Target t:lowReduced)if(t!=null)t.free();for(Target t:high)t.free();}
                 // Fixed render sizes for fair four-way and isolated comparisons.
                 tw=WIDTHS[resApplied<0?0:resApplied];th=tw*9/20;lw=tw/2;lh=th/2;
-                nativeT=new Target(tw,th);fgH=new Target(tw,th);fg75=new Target(Math.max(1,tw*3/4),Math.max(1,th*3/4));fgL=new Target(lw,lh);
+                nativeT=new Target(tw,th);fgH=new Target(tw,th);fg75=new Target(Math.max(1,tw*3/4),Math.max(1,th*3/4));fg875=new Target(tw*7/8,th*7/8);fgL=new Target(lw,lh);
                 for(int i=0;i<2;i++){low[i]=new Target(lw,lh);lowReduced[i]=new Target(Math.max(1,lw*3/4),Math.max(1,lh*3/4));high[i]=new Target(tw,th);}lastLow=low[0];
                 history=false;phase=0;idx=0;lastMode=-1;
                 // Warm all shader paths and render targets before timed rendering.
@@ -188,11 +191,12 @@ public final class MainActivity extends Activity {
                 render(fgL,1,.016f,0,0,0,low[0],null,0,0,0,0);
                 render(fgH,1,.016f,0,0,0,high[0],null,0,0,0,0);
                 render(fg75,1,.016f,0,0,0,high[0],null,0,0,0,0);
+                render(fg875,1,.016f,0,0,0,high[0],null,0,0,0,0);
                 render(lowReduced[0],0,0,0,0,0,null,null,0,0,0,0);
                 render(high[1],2,0,0,0,0,high[0],lowReduced[0],0,0,0,0);
                 if(visible(lowReduced[0])<2||visible(high[1])<2)throw new IllegalStateException("Dynamic SR self-test: blank target");
                 checkGL("warmup");
-                if(visible(low[0])<2||visible(high[0])<2||visible(fgL)<2||visible(fgH)<2||visible(fg75)<2)throw new IllegalStateException("SR/FG self-test: blank target");
+                if(visible(low[0])<2||visible(high[0])<2||visible(fgL)<2||visible(fgH)<2||visible(fg75)<2||visible(fg875)<2)throw new IllegalStateException("SR/FG self-test: blank target");
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,0);
                 GLES30.glFinish();lastTick=0;lastEmit=0;nextDue=0;clock.reset();resetLive();intervalN=intervalPos=0;transN=transPos=0;
         }
@@ -276,7 +280,7 @@ public final class MainActivity extends Activity {
         }
         void endLive(){if(liveActive>=0){GLES30.glEndQuery(TIME_ELAPSED);pending[liveActive]=true;liveActive=-1;}}
         void lightUniforms(float t){
-            if(activeVariant!=3&&(activeVariant!=1||!cpuLights))return;
+            if(activeVariant<3&&(activeVariant!=1||!cpuLights))return;
             if(!lightColorsReady){
                 for(int j=0;j<64;j++){int k=j*4;lightColor[k]=.09f+.04f*(float)Math.sin(j);lightColor[k+1]=.09f+.04f*(float)Math.sin(j+2);lightColor[k+2]=.09f+.04f*(float)Math.sin(j+4);lightColor[k+3]=0;}
                 lightColorsReady=true;
@@ -284,22 +288,24 @@ public final class MainActivity extends Activity {
             if(t!=lightTime){for(int j=0;j<64;j++){int k=j*4;float a=j*2.41f+t*.45f;lightPos[k]=(float)Math.sin(a)*9;lightPos[k+1]=3.5f+(float)Math.sin(j);lightPos[k+2]=(float)Math.cos(a)*9;lightPos[k+3]=0;}lightTime=t;}
             int loc=u(scene,"lightPos[0]"),col=u(scene,"lightColor[0]");if(loc>=0)GLES30.glUniform4fv(loc,lightCount,lightPos,0);if(col>=0)GLES30.glUniform4fv(col,lightCount,lightColor,0);
         }
-        String profileKey(){return "v17:"+renderer+":"+driverVersion+":"+tw+"x"+th+":"+objectCount+":"+meshDetail+":"+lightCount+":"+baseFps+":"+multiplier+":"+stress;}
+        String profileKey(){return "v18:"+renderer+":"+driverVersion+":"+tw+"x"+th+":"+objectCount+":"+meshDetail+":"+lightCount+":"+baseFps+":"+multiplier+":"+stress;}
         void loadCalibration(){
             calibrationKey=profileKey();
-            android.content.SharedPreferences p=owner.getSharedPreferences("gpu_calibration_v17",0);
-            calibratedVariant=Math.max(0,Math.min(3,p.getInt(calibrationKey,0)));
-            liveTrusted=p.getBoolean(calibrationKey+":timer",false);
+            android.content.SharedPreferences p=owner.getSharedPreferences("gpu_calibration_v18",0);
+            android.content.SharedPreferences old=owner.getSharedPreferences("gpu_calibration_v17",0);
+            String oldKey="v17:"+calibrationKey.substring(4);
+            calibratedVariant=Math.max(0,Math.min(5,p.getInt(calibrationKey,old.getInt(oldKey,3))));
+            liveTrusted=p.getBoolean(calibrationKey+":timer",old.getBoolean(oldKey+":timer",false));
         }
-        int programFor(int kind){return activeVariant==0?legacyProgram:activeVariant==1?universalProgram:activeVariant==2?specGLSL[kind]:specCPU[kind];}
+        int programFor(int kind){if(activeVariant>=4&&kind!=0)return kind==1?depthFG:activeVariant==4?depthSR:fusedSR;return activeVariant==0?legacyProgram:activeVariant==1?universalProgram:activeVariant==2?specGLSL[kind]:specCPU[kind];}
         void applyPerf(){
             if(!profileKey().equals(calibrationKey)){loadCalibration();appliedShader=-1;}
             int chosen=wantShader==0?calibratedVariant:wantShader-1;
-            if(appliedShader==wantShader&&activeVariant==chosen&&cpuLights==wantCpuLights&&fastGather==wantFastGather&&newPace==wantNewPace&&dynamicSR==wantDynamicSR)return;
+            if(appliedShader==wantShader&&activeVariant==chosen&&cpuLights==wantCpuLights&&fastGather==wantFastGather&&appliedPace==wantPace&&dynamicSR==wantDynamicSR)return;
             if(activeVariant!=chosen){activeVariant=chosen;history=false;}
             appliedShader=wantShader;
-            cpuLights=wantCpuLights;fastGather=wantFastGather;newPace=wantNewPace;dynamicSR=wantDynamicSR;
-            if(!dynamicSR&&tier>1)tier=1;
+            cpuLights=wantCpuLights;fastGather=wantFastGather;appliedPace=wantPace;newPace=appliedPace!=2;dynamicSR=wantDynamicSR;
+            if(!dynamicSR&&tier>2)tier=2;
             clock.reset();nextDue=0;resetLive();
         }
         void checkGL(String stage){int error=GLES30.glGetError();if(error!=GLES30.GL_NO_ERROR)throw new IllegalStateException(stage+" GL 0x"+Integer.toHexString(error));}
@@ -356,7 +362,7 @@ public final class MainActivity extends Activity {
             if(compare||m==1||m==6)render(nativeT,0,t,a,t,a,null,null,0,0,0,0);
             if(!needLow)return;
             if(real||!history){
-                int next=1-idx;Target src=(m==4&&tier>=2)?lowReduced[next]:low[next];
+                int next=1-idx;Target src=(m==4&&tier>=3)?lowReduced[next]:low[next];
                 float jx=needHigh?((jitterSequence%2==0?.25f:-.25f)*2/src.w):0,jy=needHigh?((jitterSequence%4<2?.25f:-.25f)*2/src.h):0;jitterSequence++;
                 render(src,0,t,a,t,a,null,null,jx,jy,0,0);
                 if(needHigh)render(high[next],2,t,a,realTime,realYaw,history?high[idx]:null,src,jx,jy,0,0);
@@ -364,7 +370,7 @@ public final class MainActivity extends Activity {
                 idx=next;realTime=t;realYaw=a;oldJx=jx;oldJy=jy;history=true;reals++;
             }else if(needFG){
                 if(compare||m==3)render(fgL,1,t,a,realTime,realYaw,lastLow,null,0,0,oldJx,oldJy);
-                if(needHigh){currentFG=tier==0?fgH:fg75;render(currentFG,1,t,a,realTime,realYaw,high[idx],null,0,0,0,0);}
+                if(needHigh){currentFG=tier==0?fgH:tier==1?fg875:fg75;render(currentFG,1,t,a,realTime,realYaw,high[idx],null,0,0,0,0);}
             }
         }
         void drawViews(int m,boolean real){
@@ -386,10 +392,11 @@ public final class MainActivity extends Activity {
         double outputRate(){return Math.min(Math.max(30,owner.refresh),baseFps*multiplier);}
         void adjust(long n,double dt,boolean real,int m){
             if(!real)return;
-            int maxTier=(m==4&&dynamicSR)?2:1;
+            int maxTier=(m==4&&dynamicSR)?3:2;
+            if(tier>maxTier){tier=maxTier;resetLive();}
             if(!automatic||(m!=4&&m!=0&&m!=6)){if(tier!=0){tier=0;resetLive();}return;}
             double budget=1000.0*multiplier/outputRate();
-            boolean measured=liveTrusted&&realSamples>=4&&fgSamples>=4;
+            boolean measured=liveTrusted&&activeVariant==calibratedVariant&&realSamples>=4&&fgSamples>=4;
             // Four-way is not a proxy for isolated performance; its combined timings are only used in that mode.
             double ratio=cadence>0?cadence/(budget/multiplier):1;
             double load=measured?(realGpu+fgGpu*(multiplier-1))/budget:Math.max(.76,.80+(ratio-1)*1.3);
@@ -413,7 +420,7 @@ public final class MainActivity extends Activity {
             GLES30.glFinish();checkGL("bench warmup");
         }
         void finishBench(boolean cancelled){
-            benchmarkRunning=false;cancelBench=false;tier=savedTier;history=false;lastMode=-1;phase=0;nextDue=lastEmit=lastTick=0;clock.reset();resetLive();intervalN=intervalPos=0;frames=reals=callbacks=late=0;reportStart=System.nanoTime();
+            benchmarkRunning=false;cancelBench=false;tier=savedTier;history=false;lastMode=-1;phase=0;nextDue=lastEmit=lastTick=0;clock.reset();resetLive();intervalN=intervalPos=0;frames=reals=callbacks=late=shortFrames=0;reportStart=System.nanoTime();
             if(cancelled){benchmark="Benchmark cancelled";return;}
             StringBuilder b=new StringBuilder();
             for(int m=1;m<=5;m++){if(m>1)b.append(" | ");b.append(String.format(Locale.US,"%s %.1f/s",NAMES[m],1000/wallTimes[m]));}
@@ -493,16 +500,16 @@ public final class MainActivity extends Activity {
         void beginStrict(){
             strictRunning=true;benchmarkRunning=true;strictRequested=false;benchRequested=false;cancelBench=false;
             savedTier=tier;strictCpuSaved=cpuLights;strictGatherSaved=fastGather;strictStress=stress;savedVariant=activeVariant;savedWantShader=wantShader;strictQuality=false;strictQualityIndex=0;strictWinner=0;rejectedTimers=0;
-            java.util.Arrays.fill(candidateMse,Double.NaN);java.util.Arrays.fill(candidateSsim,Double.NaN);java.util.Arrays.fill(tierMse,0);java.util.Arrays.fill(tierSsim,0);
+            java.util.Arrays.fill(candidateMse,Double.NaN);java.util.Arrays.fill(candidateSsim,Double.NaN);java.util.Arrays.fill(realMse,0);java.util.Arrays.fill(realSsim,0);java.util.Arrays.fill(tierMse,0);java.util.Arrays.fill(tierSsim,0);
             tier=0;strictIndex=0;benchmark="";
             strictThermalMin=99;strictThermalMax=-1;strictBatteryMin=9999;strictBatteryMax=-1;strictTemperature();
-            for(int c=0;c<4;c++)for(int m=0;m<9;m++){java.util.Arrays.fill(strictWall[c][m],Double.NaN);java.util.Arrays.fill(strictGpu[c][m],Double.NaN);}
-            strictHeader=String.format(Locale.US,"Calibration v17 | %dx%d | %d objs / %,d tris | %d lights | %d x %d | Stress %s | %s",
+            for(int c=0;c<3;c++)for(int m=0;m<9;m++){java.util.Arrays.fill(strictWall[c][m],Double.NaN);java.util.Arrays.fill(strictGpu[c][m],Double.NaN);}
+            strictHeader=String.format(Locale.US,"Reconstruction calibration v18 | %dx%d | %d objs / %,d tris | %d lights | %d x %d | Stress %s | %s",
                 tw,th,objectCount,objectCount*vertexCount/3,lightCount,baseFps,multiplier,strictStress?"ON":"OFF",renderer);
             // Drain commands already submitted by the live scene. No live query is active at callback boundary.
             GLES30.glFinish();pollLive();resetLive();
             blankBenchmarkScreen();GLES30.glFinish();
-            owner.report(strictHeader+"\nSTRICT: scene paused; AUTO and live timer polling suspended. 108 trials + quality checks. Calibrate/Bench to stop.");
+            owner.report(strictHeader+"\nSTRICT: scene paused; AUTO and live timer polling suspended. 81 trials + real/synthetic quality checks. Calibrate/Bench to stop.");
         }
         float strictAngle(float t){return strictStress?(float)Math.sin(t*5.2f)*.65f:0;}
         void strictFrame(int work,int k){
@@ -529,7 +536,7 @@ public final class MainActivity extends Activity {
             if(owner.thermal>=3){finishStrict("Stopped: Android thermal status >= 3");return;}
             if(strictQuality){strictQualityChunk();return;}
             int round=StrictPlan.round(strictIndex),work=StrictPlan.work(strictIndex),cfg=StrictPlan.config(strictIndex);
-            activeVariant=cfg;cpuLights=true;fastGather=false;tier=0;
+            activeVariant=cfg+3;cpuLights=true;fastGather=false;tier=0;
             owner.report(strictHeader+"\nSTRICT "+(strictIndex+1)+"/"+StrictPlan.TRIALS+" | round "+(round+1)+"/3 | "+StrictPlan.CONFIG[cfg]+" | "+StrictPlan.WORK[work]+" | scene paused");
             strictWarm(work);
             int total=StrictPlan.frames(work);double wall=0,gpu=0;boolean valid=timerSupported;
@@ -564,30 +571,32 @@ public final class MainActivity extends Activity {
         }
         double psnr(double mse){return 10*Math.log10(65025/Math.max(1e-12,mse));}
         void strictQualitySample(int variant,int qualityTier,int position,int sceneSample){
-            activeVariant=variant;cpuLights=true;fastGather=false;tier=qualityTier;
+            activeVariant=variant+3;cpuLights=true;fastGather=false;tier=qualityTier;
             history=false;idx=0;jitterSequence=0;float t=1+sceneSample*.37f;
             for(int j=0;j<8;j++){float q=t+j/(float)baseFps;step(4,q,strictAngle(q),true);}
-            float q=t+7/(float)baseFps+(position+1f)/(baseFps*multiplier);step(4,q,strictAngle(q),false);
+            float rt=t+7/(float)baseFps;int saveReal=activeVariant;activeVariant=0;render(nativeT,0,rt,strictAngle(rt),rt,strictAngle(rt),null,null,0,0,0,0);activeVariant=saveReal;
+            GLES30.glFinish();ByteBuffer realRef=read(nativeT);qualityMse[2]=qualitySsim[2]=0;quality(nativeT,realRef,high[idx],2);sampleRealMse=qualityMse[2];sampleRealSsim=qualitySsim[2];
+            float q=rt+(position+1f)/(baseFps*multiplier);step(4,q,strictAngle(q),false);
             int save=activeVariant;activeVariant=0;render(nativeT,0,q,strictAngle(q),q,strictAngle(q),null,null,0,0,0,0);activeVariant=save;
             GLES30.glFinish();ByteBuffer ref=read(nativeT);
             qualityMse[2]=qualitySsim[2]=0;quality(nativeT,ref,currentFG,2);
         }
         void strictQualityChunk(){
             int samples=2*(multiplier-1);
-            if(strictQualityIndex<4*samples){
+            if(strictQualityIndex<3*samples){
                 int c=strictQualityIndex/samples,p=strictQualityIndex%samples;
-                owner.report(strictHeader+"\nQuality gate "+VARIANT[c]+" "+(p+1)+"/"+samples);
+                owner.report(strictHeader+"\nQuality gate "+VARIANT[c+3]+" "+(p+1)+"/"+samples);
                 strictQualitySample(c,0,p%(multiplier-1),p/(multiplier-1));
                 if(p==0){candidateMse[c]=candidateSsim[c]=0;}
-                candidateMse[c]+=qualityMse[2]/samples;candidateSsim[c]+=qualitySsim[2]/samples;
+                candidateMse[c]+=qualityMse[2]/samples;candidateSsim[c]+=qualitySsim[2]/samples;realMse[c]+=sampleRealMse/samples;realSsim[c]+=sampleRealSsim/samples;
                 strictQualityIndex++;
-                if(strictQualityIndex==4*samples){
+                if(strictQualityIndex==3*samples){
                     strictWinner=0;
-                    for(int j=1;j<4;j++)if(StrictPlan.eligible(candidateMse[0],candidateSsim[0],candidateMse[j],candidateSsim[j])&&StrictPlan.better(strictWall[strictWinner][3],strictWall[j][3]))strictWinner=j;
+                    for(int j=1;j<3;j++)if(StrictPlan.eligible(candidateMse[0],candidateSsim[0],candidateMse[j],candidateSsim[j])&&StrictPlan.eligible(realMse[0],realSsim[0],realMse[j],realSsim[j])&&StrictPlan.better(strictWall[strictWinner][3],strictWall[j][3]))strictWinner=j;
                 }
             }else{
-                int p=strictQualityIndex-4*samples,qt=p/samples,k=p%samples;
-                owner.report(strictHeader+"\nAdaptive quality "+(qt+1)+"/3 sample "+(k+1)+"/"+samples);
+                int p=strictQualityIndex-3*samples,qt=p/samples,k=p%samples;
+                owner.report(strictHeader+"\nAdaptive quality "+(qt+1)+"/4 sample "+(k+1)+"/"+samples);
                 strictQualitySample(strictWinner,qt,k%(multiplier-1),k/(multiplier-1));
                 tierMse[qt]+=qualityMse[2]/samples;tierSsim[qt]+=qualitySsim[2]/samples;strictQualityIndex++;
                 if(strictQualityIndex==7*samples){finishStrict("Complete");return;}
@@ -600,12 +609,12 @@ public final class MainActivity extends Activity {
             cpuLights=strictCpuSaved;fastGather=strictGatherSaved;tier=savedTier;activeVariant=savedVariant;
             strictRunning=false;benchmarkRunning=false;cancelBench=false;benchRequested=false;strictRequested=false;
             history=false;lastMode=-1;phase=0;nextDue=lastEmit=lastTick=0;clock.reset();resetLive();
-            intervalN=intervalPos=0;frames=reals=callbacks=late=0;reportStart=System.nanoTime();
+            intervalN=intervalPos=0;frames=reals=callbacks=late=shortFrames=0;reportStart=System.nanoTime();
             StringBuilder out=new StringBuilder(strictHeader);
             out.append("\n").append(reason).append(" | ").append(strictIndex).append("/").append(StrictPlan.TRIALS).append(" trials | thermal ").append(rangeTemp(strictThermalMin,strictThermalMax,false)).append(" | battery ").append(rangeTemp(strictBatteryMin,strictBatteryMax,true));
             out.append("\nWall median FPS [min..max], GPU median ms; phases wall/GPU ms. 60 frames/mode, 24/phase, 3 rounds.\nRejected GPU batches: ").append(rejectedTimers);
             double best=Double.POSITIVE_INFINITY;int bestCfg=-1;
-            for(int c=0;c<4;c++){
+            for(int c=0;c<3;c++){
                 out.append("\n\n").append(StrictPlan.CONFIG[c]);
                 for(int m=0;m<9;m++){
                     double[] v=strictWall[c][m],g=strictGpu[c][m];double med=StrictPlan.median(v),gm=StrictPlan.median(g);
@@ -622,17 +631,17 @@ public final class MainActivity extends Activity {
             if(reason.equals("Complete")&&strictIndex==StrictPlan.TRIALS){
                 out.append("\n\nFastest raw SR+FG: ").append(StrictPlan.CONFIG[bestCfg]).append(String.format(Locale.US," %.2f FPS",1000/best));
                 out.append("\nQuality gate (same legacy native reference):");
-                for(int c=0;c<4;c++)out.append(String.format(Locale.US,"\n%s %.2f dB / %.4f",VARIANT[c],psnr(candidateMse[c]),candidateSsim[c]));
-                out.append("\nSelected: ").append(VARIANT[strictWinner]).append(" (>=2% improvement, non-overlap and quality gate).");
-                for(int q=0;q<3;q++)out.append(String.format(Locale.US,"\nTier %d quality %.2f dB / %.4f",q,psnr(tierMse[q]),tierSsim[q]));
+                for(int c=0;c<3;c++)out.append(String.format(Locale.US,"\n%s FG %.2f dB / %.4f | SR real %.2f dB / %.4f",VARIANT[c+3],psnr(candidateMse[c]),candidateSsim[c],psnr(realMse[c]),realSsim[c]));
+                out.append("\nSelected: ").append(VARIANT[strictWinner+3]).append(" (>=2% improvement, non-overlap and quality gate).");
+                for(int q=0;q<4;q++)out.append(String.format(Locale.US,"\nTier %d quality %.2f dB / %.4f",q,psnr(tierMse[q]),tierSsim[q]));
                 boolean trust=true;for(int m=0;m<9;m++)trust&=Double.isFinite(StrictPlan.median(strictGpu[strictWinner][m]));
                 // Profile uses the frozen settings and stress flag, not a setting changed while the test was running.
-                String key="v17:"+renderer+":"+driverVersion+":"+tw+"x"+th+":"+objectCount+":"+meshDetail+":"+lightCount+":"+baseFps+":"+multiplier+":"+strictStress;
-                owner.getSharedPreferences("gpu_calibration_v17",0).edit().putInt(key,strictWinner).putBoolean(key+":timer",trust).apply();
+                String key="v18:"+renderer+":"+driverVersion+":"+tw+"x"+th+":"+objectCount+":"+meshDetail+":"+lightCount+":"+baseFps+":"+multiplier+":"+strictStress;
+                owner.getSharedPreferences("gpu_calibration_v18",0).edit().putInt(key,strictWinner+3).putBoolean(key+":timer",trust).apply();
                 calibrationKey="";appliedShader=-1;
                 out.append("\nProfile saved. Shader Auto applies it at next real boundary. GPU timer ").append(trust?"passed":"untrusted; cadence fallback");
             }
-            out.append("\nLegacy v14 uses original shader source (not original binary); current Java scheduler remains. SR pass uses fixed prepared LR/history input. Strict excludes swap/display and quality readback from timings.");
+            out.append("\nSpec CPU is the v17 baseline. Depth CPU hoists depth validation; Fused CPU reuses SR 2x2/3x3 taps. Strict excludes swap/display and quality readback. Tier 0/1/2/3 FG 100/87.5/75/75%, LR 100/100/100/75%.");
             benchmark=out.toString();owner.report(benchmark);
         }
         static double percentile(double[] a,int n,double q){if(n==0)return 0;double[] v=java.util.Arrays.copyOf(a,n);java.util.Arrays.sort(v);return v[Math.max(0,(int)Math.ceil(n*q)-1)];}
@@ -644,8 +653,8 @@ public final class MainActivity extends Activity {
                 if(strictRequested){beginStrict();return;}
                 if(benchRequested){benchRequested=false;beginBench();benchChunk();return;}
                 long n=System.nanoTime();double callbackDt=lastTick==0?0:(n-lastTick)/1e6;lastTick=n;callbacks++;
-                int m=mode;if(m!=lastMode){history=false;phase=0;over=under=0;lastMode=m;nextDue=lastEmit=0;clock.reset();resetLive();policy.switched(n);intervalN=intervalPos=0;transN=transPos=0;frames=reals=callbacks=late=0;reportStart=n;}
-                long period=(long)(1e9/outputRate());boolean emit=newPace?clock.due(n,period,(long)(.45e9/Math.max(30,owner.refresh))):nextDue==0||n+1000000L>=nextDue;
+                int m=mode;if(m!=lastMode){history=false;phase=0;over=under=0;lastMode=m;nextDue=lastEmit=0;clock.reset();resetLive();policy.switched(n);intervalN=intervalPos=0;transN=transPos=0;frames=reals=callbacks=late=shortFrames=0;reportStart=n;}
+                long period=(long)(1e9/outputRate());boolean emit=newPace?(appliedPace==1?clock.dueEven(n,period,(long)(.45e9/Math.max(30,owner.refresh))):clock.due(n,period,(long)(.45e9/Math.max(30,owner.refresh)))):nextDue==0||n+1000000L>=nextDue;
                 if(emit){
                     double dt=lastEmit==0?0:(n-lastEmit)/1e6;lastEmit=n;
                     if(!newPace){if(nextDue==0||n-nextDue>period)nextDue=n+period;else nextDue+=period;}
@@ -654,19 +663,20 @@ public final class MainActivity extends Activity {
                     if(real)adjust(n,dt,true,m);
                     float t=(n-start)*1e-9f;float a=yaw+(stress?(float)Math.sin(t*5.2)*.65f:0);
                     beginLive(real);step(m,t,a,real);lastReal=real;phase=(phase+1)%multiplier;frames++;
-                    if(dt>0&&dt<1000){intervals[intervalPos++%intervals.length]=dt;intervalN=Math.min(intervalN+1,intervals.length);if(dt>period/1e6*1.5)late++;
+                    if(dt>0&&dt<1000){intervals[intervalPos++%intervals.length]=dt;intervalN=Math.min(intervalN+1,intervals.length);if(dt>period/1e6*1.5)late++;if(dt<period/1e6*.75)shortFrames++;
                         if(n-lastSwitch<1000000000L){transitionIntervals[transPos++%transitionIntervals.length]=dt;transN=Math.min(transN+1,transitionIntervals.length);}}
                 }
                 drawViews(m,lastReal);endLive();
                 if(n-reportStart>=1000000000L){double seconds=(n-reportStart)*1e-9;
                     String thermal=owner.thermal<0?"n/a":Integer.toString(owner.thermal);
                     String temp=owner.batteryTemp<0?"n/a":String.format(Locale.US,"%.1f C",owner.batteryTemp/10f);
-                    String s=String.format(Locale.US,"%s | new %.1f/s | real %.1f/s | callbacks %.1f/s | P99 %.1f ms | late %d | HR %d%% | switches %d | switch P99 %.1f ms",NAMES[m],frames/seconds,(m==1?frames:reals)/seconds,callbacks/seconds,percentile(intervals,intervalN,.99),late,tier==0?100:75,changes,percentile(transitionIntervals,transN,.99));
-                    s+=String.format(Locale.US," | LR %d%% | %s | %s",tier>=2?75:100,VARIANT[activeVariant],liveTrusted?String.format(Locale.US,"GPU %.2f / %.2f ms",realGpu,fgGpu):"cadence control");
+                    String s=String.format(Locale.US,"%s | new %.1f/s | real %.1f/s | callbacks %.1f/s | P99 %.1f ms | late %d | HR %.1f%% | switches %d | switch P99 %.1f ms",NAMES[m],frames/seconds,(m==1?frames:reals)/seconds,callbacks/seconds,percentile(intervals,intervalN,.99),late,tier==0?100.0:tier==1?87.5:75.0,changes,percentile(transitionIntervals,transN,.99));
+                    s+=String.format(Locale.US," | LR %d%% | %s | %s",tier>=3?75:100,VARIANT[activeVariant],liveTrusted?String.format(Locale.US,"GPU %.2f / %.2f ms",realGpu,fgGpu):"cadence control");
                     s+=String.format(Locale.US,"\n%d×%d | %d objs / %,d tris | %d lights | %d×%d FPS (cap %.0f) | thermal %s / battery %s | %s",tw,th,objectCount,objectCount*vertexCount/3,lightCount,baseFps,multiplier,outputRate(),thermal,temp,instancing?"VBO":"fallback");
+                    s+=String.format(Locale.US," | Pace %s | P50 %.1f ms | short %d",appliedPace==1?"even":appliedPace==2?"v14":"v15",percentile(intervals,intervalN,.50),shortFrames);
                     if(m==0)s+=" | TL Native TR Low BL FG BR SR+FG";if(m==6)s+=" | error ×5";
                     if(!benchmark.isEmpty())s+="\n"+benchmark;
-                    owner.report(s);frames=reals=callbacks=late=0;reportStart=n;
+                    owner.report(s);frames=reals=callbacks=late=shortFrames=0;reportStart=n;
                 }
             }catch(Exception e){failed=true;benchmarkRunning=false;strictRunning=false;owner.report("Rendering error: "+e.getMessage());}
         }

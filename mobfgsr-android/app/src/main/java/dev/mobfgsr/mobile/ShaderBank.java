@@ -440,5 +440,180 @@ final class ShaderBank {
             color=vec4(cur,1);
         }
         """;
+    static final String DEPTH1="""
+        #version 300 es
+        precision highp float;precision highp int;
+        in vec3 world,normal,localP;in vec4 oldClip;flat in int oid;
+        uniform int valid,lightCount;const int kind=1;uniform vec4 lightPos[64],lightColor[64];uniform vec2 size,lrJitter;uniform float t;
+        uniform highp sampler2D histColor,histDepth,histId,lrColor,lrDepth,lrId;
+        layout(location=0) out vec4 color;layout(location=1) out vec4 idOut;
+        float linearZ(float d){return .6*85./(85.3-(d*2.-1.)*84.7);}
+        vec2 depthKey(float d){float want=linearZ(d);return vec2(want,max(.12,want*.015));}
+        bool matchKey(highp sampler2D depth,highp sampler2D ids,ivec2 p,ivec2 sz,vec2 code,vec2 key){
+            if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,sz)))return false;
+            vec2 stored=texelFetch(ids,p,0).rg*255.;
+            if(any(greaterThanEqual(abs(stored-code),vec2(.5))))return false;
+            float den=85.3-(texelFetch(depth,p,0).r*2.-1.)*84.7;
+            return abs(51.-key.x*den)<key.y*den;
+        }
+        bool gather(highp sampler2D col,highp sampler2D dep,highp sampler2D ids,vec2 uv,float d,out vec3 c){
+            c=vec3(0);if(any(lessThan(uv,vec2(0)))||any(greaterThanEqual(uv,vec2(1)))||d<0.||d>1.)return false;
+            ivec2 sz=textureSize(dep,0);vec2 code=vec2(float(oid%256),float(oid/256)),key=depthKey(d);vec2 p=uv*vec2(sz)-.5;ivec2 ip=ivec2(floor(p));vec2 q=fract(p);float total=0.;
+            for(int y=0;y<2;y++)for(int x=0;x<2;x++){ivec2 s=ip+ivec2(x,y);float w=(x==0?1.-q.x:q.x)*(y==0?1.-q.y:q.y);
+              if(matchKey(dep,ids,s,sz,code,key)){c+=texelFetch(col,s,0).rgb*w;total+=w;}}
+            if(total<.25)return false;c/=total;return true;
+        }
+        vec3 shade(bool full){
+            vec3 n=normalize(normal);float k=float(oid);vec3 base=.35+.29*sin(vec3(.73,1.31,2.09)*k+vec3(0,2,4));
+            if(oid==1)base=mix(vec3(.12,.17,.21),vec3(.22,.27,.31),mod(floor(world.x)+floor(world.z),2.));
+            vec3 p=oid==1?world:localP;vec3 a=abs(n);vec2 q=a.y>.5?p.xz:(a.x>.5?p.zy:p.xy);
+            float grid=max(step(.92,fract(q.x*8.)),step(.92,fract(q.y*8.)));
+            base*=1.-.34*grid;
+            float l=.32+.55*max(dot(n,normalize(vec3(.6,.85,.4))),0.);
+            vec3 result=base*l;
+            int count=full?lightCount:min(3,lightCount);
+            for(int j=0;j<64;j++){if(j>=count)break;float s=float(j);vec3 light=lightPos[j].xyz;
+              vec3 d=light-world;float ds=dot(d,d);float w=max(dot(n,normalize(d)),0.)/(1.+ds*.16);result+=base*lightColor[j].xyz*w;}
+            return clamp(result,0.,1.);
+        }
+        void main(){
+            idOut=vec4(float(oid%256)/255.,float(oid/256)/255.,0,1);
+            if(kind==0){color=vec4(shade(true),1);return;}
+            vec3 old=vec3(0);bool ok=false;
+            if(valid==1&&oldClip.w>0.){vec3 ndc=oldClip.xyz/oldClip.w;ok=gather(histColor,histDepth,histId,ndc.xy*.5+.5,ndc.z*.5+.5,old);}
+            if(kind==1){color=vec4(ok?old:shade(false),1);return;}
+            vec2 uv=gl_FragCoord.xy/size+lrJitter*.5;vec3 cur;
+            bool lrOK=gather(lrColor,lrDepth,lrId,uv,gl_FragCoord.z,cur);
+            if(!lrOK)cur=shade(false);
+            if(ok&&lrOK){vec3 lo=cur,hi=cur;ivec2 sz=textureSize(lrColor,0),s=ivec2(uv*vec2(sz));vec2 code=vec2(float(oid%256),float(oid/256)),key=depthKey(gl_FragCoord.z);
+               for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 p=s+ivec2(x,y);if(matchKey(lrDepth,lrId,p,sz,code,key)){vec3 q=texelFetch(lrColor,p,0).rgb;lo=min(lo,q);hi=max(hi,q);}}
+               cur=mix(cur,clamp(old,lo,hi),.72);}
+            color=vec4(cur,1);
+        }
+        """;
+    static final String DEPTH2="""
+        #version 300 es
+        precision highp float;precision highp int;
+        in vec3 world,normal,localP;in vec4 oldClip;flat in int oid;
+        uniform int valid,lightCount;const int kind=2;uniform vec4 lightPos[64],lightColor[64];uniform vec2 size,lrJitter;uniform float t;
+        uniform highp sampler2D histColor,histDepth,histId,lrColor,lrDepth,lrId;
+        layout(location=0) out vec4 color;layout(location=1) out vec4 idOut;
+        float linearZ(float d){return .6*85./(85.3-(d*2.-1.)*84.7);}
+        vec2 depthKey(float d){float want=linearZ(d);return vec2(want,max(.12,want*.015));}
+        bool matchKey(highp sampler2D depth,highp sampler2D ids,ivec2 p,ivec2 sz,vec2 code,vec2 key){
+            if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,sz)))return false;
+            vec2 stored=texelFetch(ids,p,0).rg*255.;
+            if(any(greaterThanEqual(abs(stored-code),vec2(.5))))return false;
+            float den=85.3-(texelFetch(depth,p,0).r*2.-1.)*84.7;
+            return abs(51.-key.x*den)<key.y*den;
+        }
+        bool gather(highp sampler2D col,highp sampler2D dep,highp sampler2D ids,vec2 uv,float d,out vec3 c){
+            c=vec3(0);if(any(lessThan(uv,vec2(0)))||any(greaterThanEqual(uv,vec2(1)))||d<0.||d>1.)return false;
+            ivec2 sz=textureSize(dep,0);vec2 code=vec2(float(oid%256),float(oid/256)),key=depthKey(d);vec2 p=uv*vec2(sz)-.5;ivec2 ip=ivec2(floor(p));vec2 q=fract(p);float total=0.;
+            for(int y=0;y<2;y++)for(int x=0;x<2;x++){ivec2 s=ip+ivec2(x,y);float w=(x==0?1.-q.x:q.x)*(y==0?1.-q.y:q.y);
+              if(matchKey(dep,ids,s,sz,code,key)){c+=texelFetch(col,s,0).rgb*w;total+=w;}}
+            if(total<.25)return false;c/=total;return true;
+        }
+        vec3 shade(bool full){
+            vec3 n=normalize(normal);float k=float(oid);vec3 base=.35+.29*sin(vec3(.73,1.31,2.09)*k+vec3(0,2,4));
+            if(oid==1)base=mix(vec3(.12,.17,.21),vec3(.22,.27,.31),mod(floor(world.x)+floor(world.z),2.));
+            vec3 p=oid==1?world:localP;vec3 a=abs(n);vec2 q=a.y>.5?p.xz:(a.x>.5?p.zy:p.xy);
+            float grid=max(step(.92,fract(q.x*8.)),step(.92,fract(q.y*8.)));
+            base*=1.-.34*grid;
+            float l=.32+.55*max(dot(n,normalize(vec3(.6,.85,.4))),0.);
+            vec3 result=base*l;
+            int count=full?lightCount:min(3,lightCount);
+            for(int j=0;j<64;j++){if(j>=count)break;float s=float(j);vec3 light=lightPos[j].xyz;
+              vec3 d=light-world;float ds=dot(d,d);float w=max(dot(n,normalize(d)),0.)/(1.+ds*.16);result+=base*lightColor[j].xyz*w;}
+            return clamp(result,0.,1.);
+        }
+        void main(){
+            idOut=vec4(float(oid%256)/255.,float(oid/256)/255.,0,1);
+            if(kind==0){color=vec4(shade(true),1);return;}
+            vec3 old=vec3(0);bool ok=false;
+            if(valid==1&&oldClip.w>0.){vec3 ndc=oldClip.xyz/oldClip.w;ok=gather(histColor,histDepth,histId,ndc.xy*.5+.5,ndc.z*.5+.5,old);}
+            if(kind==1){color=vec4(ok?old:shade(false),1);return;}
+            vec2 uv=gl_FragCoord.xy/size+lrJitter*.5;vec3 cur;
+            bool lrOK=gather(lrColor,lrDepth,lrId,uv,gl_FragCoord.z,cur);
+            if(!lrOK)cur=shade(false);
+            if(ok&&lrOK){vec3 lo=cur,hi=cur;ivec2 sz=textureSize(lrColor,0),s=ivec2(uv*vec2(sz));vec2 code=vec2(float(oid%256),float(oid/256)),key=depthKey(gl_FragCoord.z);
+               for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 p=s+ivec2(x,y);if(matchKey(lrDepth,lrId,p,sz,code,key)){vec3 q=texelFetch(lrColor,p,0).rgb;lo=min(lo,q);hi=max(hi,q);}}
+               cur=mix(cur,clamp(old,lo,hi),.72);}
+            color=vec4(cur,1);
+        }
+        """;
+    static final String FUSED2="""
+        #version 300 es
+        precision highp float;precision highp int;
+        in vec3 world,normal,localP;in vec4 oldClip;flat in int oid;
+        uniform int valid,lightCount;const int kind=2;uniform vec4 lightPos[64],lightColor[64];uniform vec2 size,lrJitter;uniform float t;
+        uniform highp sampler2D histColor,histDepth,histId,lrColor,lrDepth,lrId;
+        layout(location=0) out vec4 color;layout(location=1) out vec4 idOut;
+        float linearZ(float d){return .6*85./(85.3-(d*2.-1.)*84.7);}
+        vec2 depthKey(float d){float want=linearZ(d);return vec2(want,max(.12,want*.015));}
+        bool matchKey(highp sampler2D depth,highp sampler2D ids,ivec2 p,ivec2 sz,vec2 code,vec2 key){
+            if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,sz)))return false;
+            vec2 stored=texelFetch(ids,p,0).rg*255.;
+            if(any(greaterThanEqual(abs(stored-code),vec2(.5))))return false;
+            float den=85.3-(texelFetch(depth,p,0).r*2.-1.)*84.7;
+            return abs(51.-key.x*den)<key.y*den;
+        }
+        bool gather(highp sampler2D col,highp sampler2D dep,highp sampler2D ids,vec2 uv,float d,out vec3 c){
+            c=vec3(0);if(any(lessThan(uv,vec2(0)))||any(greaterThanEqual(uv,vec2(1)))||d<0.||d>1.)return false;
+            ivec2 sz=textureSize(dep,0);vec2 code=vec2(float(oid%256),float(oid/256)),key=depthKey(d);vec2 p=uv*vec2(sz)-.5;ivec2 ip=ivec2(floor(p));vec2 q=fract(p);float total=0.;
+            for(int y=0;y<2;y++)for(int x=0;x<2;x++){ivec2 s=ip+ivec2(x,y);float w=(x==0?1.-q.x:q.x)*(y==0?1.-q.y:q.y);
+              if(matchKey(dep,ids,s,sz,code,key)){c+=texelFetch(col,s,0).rgb*w;total+=w;}}
+            if(total<.25)return false;c/=total;return true;
+        }
+        // The 2x2 bilinear footprint lies inside the 3x3 clip neighborhood.
+        // Keep row-major accumulation order and the original minimum valid weight.
+        bool gatherClip(vec2 uv,float d,out vec3 cur,out vec3 lo,out vec3 hi){
+            cur=vec3(0);lo=vec3(1);hi=vec3(0);
+            if(any(lessThan(uv,vec2(0)))||any(greaterThanEqual(uv,vec2(1)))||d<0.||d>1.)return false;
+            ivec2 sz=textureSize(lrDepth,0),center=ivec2(uv*vec2(sz));
+            vec2 p=uv*vec2(sz)-.5,q=fract(p),code=vec2(float(oid%256),float(oid/256)),key=depthKey(d);
+            ivec2 ip=ivec2(floor(p));float total=0.;
+            for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+                ivec2 tap=center+ivec2(x,y);
+                if(matchKey(lrDepth,lrId,tap,sz,code,key)){
+                    vec3 v=texelFetch(lrColor,tap,0).rgb;lo=min(lo,v);hi=max(hi,v);
+                    ivec2 delta=tap-ip;
+                    if(all(greaterThanEqual(delta,ivec2(0)))&&all(lessThanEqual(delta,ivec2(1)))){
+                        float w=(delta.x==0?1.-q.x:q.x)*(delta.y==0?1.-q.y:q.y);cur+=v*w;total+=w;
+                    }
+                }
+            }
+            if(total<.25)return false;
+            cur/=total;lo=min(lo,cur);hi=max(hi,cur);return true;
+        }
+        vec3 shade(bool full){
+            vec3 n=normalize(normal);float k=float(oid);vec3 base=.35+.29*sin(vec3(.73,1.31,2.09)*k+vec3(0,2,4));
+            if(oid==1)base=mix(vec3(.12,.17,.21),vec3(.22,.27,.31),mod(floor(world.x)+floor(world.z),2.));
+            vec3 p=oid==1?world:localP;vec3 a=abs(n);vec2 q=a.y>.5?p.xz:(a.x>.5?p.zy:p.xy);
+            float grid=max(step(.92,fract(q.x*8.)),step(.92,fract(q.y*8.)));
+            base*=1.-.34*grid;
+            float l=.32+.55*max(dot(n,normalize(vec3(.6,.85,.4))),0.);
+            vec3 result=base*l;
+            int count=full?lightCount:min(3,lightCount);
+            for(int j=0;j<64;j++){if(j>=count)break;float s=float(j);vec3 light=lightPos[j].xyz;
+              vec3 d=light-world;float ds=dot(d,d);float w=max(dot(n,normalize(d)),0.)/(1.+ds*.16);result+=base*lightColor[j].xyz*w;}
+            return clamp(result,0.,1.);
+        }
+        void main(){
+            idOut=vec4(float(oid%256)/255.,float(oid/256)/255.,0,1);
+            if(kind==0){color=vec4(shade(true),1);return;}
+            vec3 old=vec3(0);bool ok=false;
+            if(valid==1&&oldClip.w>0.){vec3 ndc=oldClip.xyz/oldClip.w;ok=gather(histColor,histDepth,histId,ndc.xy*.5+.5,ndc.z*.5+.5,old);}
+            if(kind==1){color=vec4(ok?old:shade(false),1);return;}
+            vec2 uv=gl_FragCoord.xy/size+lrJitter*.5;vec3 cur;
+            vec3 lo,hi;
+            bool lrOK;
+            if(ok)lrOK=gatherClip(uv,gl_FragCoord.z,cur,lo,hi);
+            else lrOK=gather(lrColor,lrDepth,lrId,uv,gl_FragCoord.z,cur);
+            if(!lrOK)cur=shade(false);
+            else if(ok)cur=mix(cur,clamp(old,lo,hi),.72);
+            color=vec4(cur,1);
+        }
+        """;
     static final String[] VS={VS0,VS1,VS2},GLSL={GLSL0,GLSL1,GLSL2},CPU={CPU0,CPU1,CPU2};
 }

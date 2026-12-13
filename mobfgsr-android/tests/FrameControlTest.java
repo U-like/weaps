@@ -15,6 +15,7 @@ public final class FrameControlTest {
         for(int k=0;k<79;k++)tier=q.choose(tier,2,n+12000000000L+k*100000000L,.4,0,false,true);ok(tier==2,"slow recovery");
         tier=q.choose(tier,2,n+21000000000L,.4,0,false,true);ok(tier==1,"recover one");
         for(int k=0;k<100;k++)tier=q.choose(tier,2,n+25000000000L+k*100000000L,.4,2,false,true);ok(tier==1,"no recovery when warm");
+        c.reset();ok(c.dueEven(t,p,0),"even first");ok(c.dueEven(t+3*p,p,0),"even late");ok(!c.dueEven(t+3*p+p/2,p,0),"even blocks short burst");ok(c.dueEven(t+4*p,p,0),"even resumes");
         System.out.println("FrameControl tests complete");
     }
 }

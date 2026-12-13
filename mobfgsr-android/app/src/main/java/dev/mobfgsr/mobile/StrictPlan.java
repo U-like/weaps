@@ -1,11 +1,11 @@
 package dev.mobfgsr.mobile;
 final class StrictPlan {
-    static final String[] CONFIG={"Legacy v14","Universal CPU/old","Special GLSL","Special CPU"};
+    static final String[] CONFIG={"Spec CPU v17","Depth CPU","Fused CPU"};
     static final String[] WORK={"Native","Low","FG","SR+FG","SR only","SR real","FG synthetic","LR raster","SR pass fixed input"};
-    static final int TRIALS=3*9*4;
-    static int round(int i){return i/36;}
-    static int work(int i){return (i/4)%9;}
-    static int config(int i){int r=round(i),w=work(i),p=i%4;return Math.floorMod(r+w+(r==1?-p:p),4);}
+    static final int TRIALS=3*9*3;
+    static int round(int i){return i/27;}
+    static int work(int i){return (i/3)%9;}
+    static int config(int i){int r=round(i),w=work(i),p=i%3;return Math.floorMod(r+w+(r==1?-p:p),3);}
     static int frames(int work){return work<5?60:24;}
     static boolean complete(double[] a){for(double x:a)if(!Double.isFinite(x)||x<=0)return false;return true;}
     static double min(double[] a){return complete(a)?Math.min(a[0],Math.min(a[1],a[2])):Double.NaN;}

@@ -1,8 +1,13 @@
 package dev.mobfgsr.mobile;
 final class FrameControl {
     static final class Clock {
-        long deadline=0;
-        void reset(){deadline=0;}
+        long deadline=0,lastEven=0;
+        void reset(){deadline=0;lastEven=0;}
+        boolean dueEven(long now,long period,long slack){
+            if(lastEven!=0&&now-lastEven<period*3/4)return false;
+            if(!due(now,period,slack))return false;
+            lastEven=now;return true;
+        }
         boolean due(long now,long period,long slack){
             if(period<=0)throw new IllegalArgumentException("period");
             if(deadline==0)deadline=now;
