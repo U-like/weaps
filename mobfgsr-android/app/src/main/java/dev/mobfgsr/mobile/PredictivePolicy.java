@@ -19,11 +19,11 @@ final class PredictivePolicy {
         valid=valid&&measuredTier==tier&&Double.isFinite(real)&&Double.isFinite(fg)&&real>0&&fg>0&&slotMs>0;
         predicted=valid?load(real,fg,measuredTier,tier,mult,slotMs):Double.NaN;
         if(!autoMult&&mult!=maxMult){mult=maxMult;multChanges++;multAt=now;}
-        if(autoMult&&valid&&resolution&&thermal<3&&now-multAt>=4000000000L){
+        if(autoMult&&valid&&resolution&&thermal<3){
             // Change source cadence only at cycle boundary; use a safety margin and hysteresis.
-            if(mult<maxMult&&predicted>.90){mult++;multChanges++;multAt=now;rateStable=0;return;}
+            if(mult<maxMult&&predicted>.90){if(now-multAt>=1000000000L){mult++;multChanges++;multAt=now;rateStable=0;}return;}
             if(mult>2&&readyMiss==0&&skipped==0&&load(real,fg,measuredTier,tier,mult-1,slotMs)<.78)rateStable++;else rateStable=0;
-            if(rateStable>=4){mult--;multChanges++;multAt=now;rateStable=0;return;}
+            if(rateStable>=4&&now-multAt>=4000000000L){mult--;multChanges++;multAt=now;rateStable=0;return;}
         }
         int next=tier;
         if(!resolution)next=0;else if(tier>maxTier)next=maxTier;
