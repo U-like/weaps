@@ -34,3 +34,6 @@ Direct v19 path retained. In SR+FG, optional queue depth 1 or 2 (three color-onl
 
 ## v20.1 pipeline test robustness
 Freeze camera yaw and reference refresh across A/B stages; exclude transient camera/refresh values from cancellation signature. Record observed per-stage refresh range, explicit stop reason and stage; show GPU n/a when timer samples unavailable. True user settings changes, thermal >=3 and explicit cancellation still abort. No changes to rendering shader, geometry or queue policy.
+
+## v21 dual EGL experiment
+Direct and old queues retained. SR+FG Spec CPU AUTO off only: producer EGL context shares textures with GLSurfaceView presenter, pbuffer render, four direct render targets, no snapshot blit. Separate producer-ready and consumer-release GL fences, FIFO slot states, current real history pinned independently. Choreographer frame timestamps gate selection, not actual scanout. A/B direct/dual1/dual2, 3s warmup after init + 8s measurement; timer diagnostics independent of calibration where supported. Context/setup errors fall back to direct. Four RGBA8/RG8/D24 targets plus two LR targets increase memory; no actual display timestamps, Android EGL runtime and driver behavior not tested in CI. SharedSlots tests verify ownership logic only. No changes to geometry or reconstruction math.
