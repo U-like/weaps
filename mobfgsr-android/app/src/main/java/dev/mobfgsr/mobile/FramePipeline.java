@@ -1,5 +1,10 @@
 package dev.mobfgsr.mobile;
 final class FramePipeline {
+    static String stopReason(boolean cancel,int thermal,boolean strict,boolean bench,String before,String after){
+        if(cancel)return "cancel button";if(thermal>=3)return "thermal status "+thermal;
+        if(strict)return "calibration requested";if(bench)return "benchmark requested";
+        if(!before.equals(after))return "render controls changed ["+before+" -> "+after+"]";return null;
+    }
     // 2 pending slots plus one currently displayed; never reuse the held image.
     static final class Slots {
         final int[] fifo=new int[3];int head=0,count=0,held=-1;

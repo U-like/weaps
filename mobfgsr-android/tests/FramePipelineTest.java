@@ -2,6 +2,10 @@ package dev.mobfgsr.mobile;
 public final class FramePipelineTest {
     static void ok(boolean x,String s){if(!x)throw new AssertionError(s);System.out.println("PASS "+s);}
     public static void main(String[] args){
+        ok(FramePipeline.stopReason(false,0,false,false,"same","same")==null,"stable settings do not abort");
+        ok("cancel button".equals(FramePipeline.stopReason(true,0,false,false,"same","same")),"explicit cancel");
+        ok("thermal status 3".equals(FramePipeline.stopReason(false,3,false,false,"same","same")),"thermal stop");
+        ok(FramePipeline.stopReason(false,0,false,false,"a","b").contains("render controls changed"),"report actual settings change");
         FramePipeline.Slots q=new FramePipeline.Slots();ok(q.free()==0&&q.peek()==-1,"empty");
         q.push(0);q.push(1);ok(q.peek()==0&&q.free()==2,"FIFO pending");
         ok(q.pop()==0&&q.held==0&&q.free()==2,"held slot protected");
