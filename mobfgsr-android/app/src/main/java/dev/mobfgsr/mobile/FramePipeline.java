@@ -29,7 +29,7 @@ final class FramePipeline {
     }
     static double percentile(double[] a,int n,double q){if(n<=0)return 0;double[] b=java.util.Arrays.copyOf(a,n);java.util.Arrays.sort(b);return b[Math.max(0,(int)Math.ceil(n*q)-1)];}
     static final class Stats {
-        final double[] interval=new double[2048],age=new double[2048];
+        final double[] interval=new double[8192],age=new double[8192];
         int generated,real,shown,repeat,missed,late,shortCount,intervalN,intervalPos,ageN,agePos;long last;
         void reset(){generated=real=shown=repeat=missed=late=shortCount=intervalN=intervalPos=ageN=agePos=0;last=0;}
         void produce(boolean r){generated++;if(r)real++;}
