@@ -1,7 +1,7 @@
 package dev.mobfgsr.mobile;
 /** Conservative prediction from measured costs at the applied tier. No stale data is used for recovery. */
 final class PredictivePolicy {
-    int depth=1,tier=0,mult,depthChanges,tierChanges,multChanges;
+    int depth=1,tier=0,mult,depthChanges,tierChanges,multChanges;boolean externalDepth=false;
     int starved,stable,over,under,rateStable;
     long depthAt=Long.MIN_VALUE/2,tierAt=Long.MIN_VALUE/2,multAt=Long.MIN_VALUE/2,probeAt=Long.MIN_VALUE/2,depthHoldUntil=0;
     double predicted=Double.NaN;
@@ -13,10 +13,11 @@ final class PredictivePolicy {
         return (real*realScale(candidateTier)/realScale(measuredTier)+fg*fgScale(candidateTier)/fgScale(measuredTier)*(m-1))/(slotMs*m);
     }
     void update(long now,int readyMiss,int skipped,double real,double fg,int measuredTier,boolean valid,int thermal,boolean resolution,int maxTier,boolean autoMult,int maxMult,double slotMs){
-        if(readyMiss>=2){starved++;stable=0;}else if(readyMiss==0&&skipped==0){stable++;starved=0;}else{stable=starved=0;}
+        if(!externalDepth){if(readyMiss>=2){starved++;stable=0;}else if(readyMiss==0&&skipped==0){stable++;starved=0;}else{stable=starved=0;}
         if(depth==1&&readyMiss>=2&&now-probeAt<=4000000000L){depth=2;depthAt=now;depthHoldUntil=now+30000000000L;depthChanges++;stable=starved=0;}
         else if(depth==1&&starved>=3&&now-depthAt>=12000000000L){depth=2;depthAt=now;depthChanges++;stable=starved=0;}
         else if(depth==2&&stable>=6&&now-depthAt>=6000000000L&&now>=depthHoldUntil){depth=1;depthAt=probeAt=now;depthChanges++;stable=starved=0;}
+        }
         valid=valid&&measuredTier==tier&&Double.isFinite(real)&&Double.isFinite(fg)&&real>0&&fg>0&&slotMs>0;
         predicted=valid?load(real,fg,measuredTier,tier,mult,slotMs):Double.NaN;
         if(!autoMult&&mult!=maxMult){mult=maxMult;multChanges++;multAt=now;}

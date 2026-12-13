@@ -11,7 +11,7 @@ find app/src/main/java -name '*.java' -print > "$out/sources.txt"
 javac -encoding UTF-8 -source 17 -target 17 -classpath "$jar" -d "$out/classes" @"$out/sources.txt"
 jar cf "$out/classes.jar" -C "$out/classes" .
 "$bt/d8" --lib "$jar" --min-api 24 --output "$out/dex" "$out/classes.jar"
-"$bt/aapt2" link -I "$jar" --manifest "$out/AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 36 --version-code 27 --version-name 0.25-native --debug-mode -o "$out/unsigned.apk"
+"$bt/aapt2" link -I "$jar" --manifest "$out/AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 36 --version-code 28 --version-name 0.26-native --debug-mode -o "$out/unsigned.apk"
 (cd "$out/dex"; zip -j "$out/unsigned.apk" classes*.dex)
 # Compile JNI module using runner-installed NDK.
 ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"

@@ -13,7 +13,10 @@ final class DualPipeline {
     private final EGLContext share;
     private final EGLConfig config;
     private final int width,height,objects,detail,lights,mult,geometry;
-    private final boolean adaptive,resolution,dynamicSR,predictive;
+    private final boolean adaptive,resolution,dynamicSR,predictive,sharedMetadata;
+    private final ProductionDepth production;
+    private final MetadataPair metadataPair=new MetadataPair();
+    private final int[] metaId=new int[2],metaDepth=new int[2];
     private final FrameReserve reserve=new FrameReserve();
     volatile int effectiveDepth=1;
     private long queueWaitNs,slotWaitNs,queueWaitCount,slotWaitCount,emptyMiss,fenceMiss,realFenceMiss,fgFenceMiss;
@@ -54,7 +57,7 @@ final class DualPipeline {
         int texture,generated,real,missed,pending,cropW,cropH;boolean shown,repeat;long stamp,vsync;
     }
     DualPipeline(MainActivity.Lab p,int queueDepth,long period){
-        parent=p;adaptive=queueDepth==3;predictive=adaptive||queueDepth==4;depth=predictive?1:queueDepth;effectiveDepth=depth;resolution=adaptive&&p.automatic;dynamicSR=p.dynamicSR;this.period=period;width=p.tw;height=p.th;objects=p.objectCount;detail=p.meshDetail;lights=p.lightCount;mult=p.frameMultiplier();policy=new PredictivePolicy(mult);activeMult=requestedMult=mult;adaptiveMult=adaptive&&p.wantAdaptiveFG&&!p.rateTesting;geometry=p.activeGeom;stress=p.stress;fixedYaw=p.frameYaw();frozen=p.pipeTesting;gridSync=p.wantGrid;displayPeriod=(long)(1e9/Math.max(30,p.frameRefresh()));timer=p.appliedLiveTimer;compact=p.compactAvailable;centers=p.centers.clone();
+        parent=p;adaptive=queueDepth==3;predictive=queueDepth==4;production=new ProductionDepth(period);sharedMetadata=p.wantSharedMeta;depth=adaptive?production.depth:predictive?1:queueDepth;effectiveDepth=depth;resolution=adaptive&&p.automatic;dynamicSR=p.dynamicSR;this.period=period;width=p.tw;height=p.th;objects=p.objectCount;detail=p.meshDetail;lights=p.lightCount;mult=p.frameMultiplier();policy=new PredictivePolicy(mult);policy.externalDepth=adaptive;activeMult=requestedMult=mult;adaptiveMult=adaptive&&p.wantAdaptiveFG&&!p.rateTesting;geometry=p.activeGeom;stress=p.stress;fixedYaw=p.frameYaw();frozen=p.pipeTesting;gridSync=p.wantGrid;displayPeriod=(long)(1e9/Math.max(30,p.frameRefresh()));timer=p.appliedLiveTimer;compact=p.compactAvailable;centers=p.centers.clone();
         display=EGL14.eglGetCurrentDisplay();share=EGL14.eglGetCurrentContext();
         if(display==EGL14.EGL_NO_DISPLAY||share==EGL14.EGL_NO_CONTEXT)throw new IllegalStateException("no EGL context");
         int[] id=new int[1];if(!EGL14.eglQueryContext(display,share,EGL14.EGL_CONFIG_ID,id,0))throw new IllegalStateException("EGL config query");
@@ -85,7 +88,11 @@ final class DualPipeline {
             for(int k=0;k<3;k++)r.specCPU[k]=MainActivity.Lab.program(ShaderBank.VS[k],ShaderBank.CPU[k]);
             r.scene=r.specCPU[0];int[] name=new int[1];GLES30.glGenVertexArrays(1,name,0);r.vao=name[0];r.setupMesh();r.setupIndexed();r.changeMesh(detail);
             r.compactAvailable=compact;System.arraycopy(centers,0,r.centers,0,centers.length);
-            for(int i=0;i<4;i++){targets[i]=new MainActivity.Lab.Target(width,height);textures[i]=targets[i].c;}
+            for(int i=0;i<4;i++){targets[i]=new MainActivity.Lab.Target(width,height,!sharedMetadata);textures[i]=targets[i].c;}
+            if(sharedMetadata){
+                for(int j=0;j<2;j++){metaId[j]=targets[0].tex(GLES30.GL_RG8,GLES30.GL_RG,GLES30.GL_UNSIGNED_BYTE,false);metaDepth[j]=targets[0].tex(GLES30.GL_DEPTH_COMPONENT24,GLES30.GL_DEPTH_COMPONENT,GLES30.GL_UNSIGNED_INT,false);}
+                for(MainActivity.Lab.Target t:targets){t.attachMetadata(metaId[1],metaDepth[1]);t.attachMetadata(metaId[0],metaDepth[0]);}
+            }
             r.low[0]=new MainActivity.Lab.Target(r.lw,r.lh); // LR is not temporal history
             if(resolution&&dynamicSR)r.lowReduced[0]=new MainActivity.Lab.Target(Math.max(1,r.lw*3/4),Math.max(1,r.lh*3/4));
             r.probeTimer();r.liveTrusted=timer;r.appliedLiveTimer=timer;r.checkGL("dual init");GLES30.glFinish();
@@ -96,15 +103,15 @@ final class DualPipeline {
                 int i;
                 synchronized(lock){
                     for(int j=0;j<4;j++)if(slots.state[j]==SharedSlots.RELEASE&&signaled(releaseFence[j])){GLES30.glDeleteSync(releaseFence[j]);releaseFence[j]=0;slots.reclaim(j);}
+                    reserve.sample(gpuRealSamples>=4?gpuReal:Double.NaN,gpuFGSamples>=4?gpuFG:Double.NaN);
                     if(predictive){
-                        reserve.sample(gpuRealSamples>=4?gpuReal:Double.NaN,gpuFGSamples>=4?gpuFG:Double.NaN);
                         effectiveDepth=reserve.limit(System.nanoTime(),depth,phase,cycleMult,period/1e6);
                     }else effectiveDepth=depth;
                     i=slots.acquire(history,effectiveDepth);
                     if(i<0){
                         boolean full=slots.count>=effectiveDepth;
                         long waitStart=System.nanoTime();
-                        try{lock.wait(full?2:1);}catch(InterruptedException e){if(stop)break;}
+                        try{lock.wait(full?25:1);}catch(InterruptedException e){if(stop)break;}
                         long waited=System.nanoTime()-waitStart;
                         if(full){queueWaitNs+=waited;queueWaitCount++;}else{slotWaitNs+=waited;slotWaitCount++;}
                         continue;
@@ -119,6 +126,8 @@ final class DualPipeline {
                 int vw=width,vh=height;
                 if(real&&next<n-2*period)next=n;
                 float t=(next-origin)*1e-9f;next+=period;float a=(frozen?fixedYaw:parent.yaw)+(stress?(float)Math.sin(t*5.2)*.65f:0);
+                int meta=metadataPair.destination();
+                if(sharedMetadata&&(targets[i].id!=metaId[meta]||targets[i].d!=metaDepth[meta]))targets[i].attachMetadata(metaId[meta],metaDepth[meta]);
                 r.beginLive(real);
                 if(real){
                     MainActivity.Lab.Target low=cycleTier>=3&&r.lowReduced[0]!=null?r.lowReduced[0]:r.low[0];float jx=(sequence%2==0?.25f:-.25f)*2/low.w,jy=(sequence%4<2?.25f:-.25f)*2/low.h;sequence++;
@@ -126,7 +135,7 @@ final class DualPipeline {
                         r.render(low,0,t,a,t,a,null,null,jx,jy,0,0);
                         r.render(targets[i],2,t,a,lastT,lastAngle,history<0?null:targets[history],low,jx,jy,0,0);
                     }
-                    history=i;lastT=t;lastAngle=a;
+                    history=i;lastT=t;lastAngle=a;if(sharedMetadata)metadataPair.commitReal(meta);
                 }else{
                     vw=cycleTier==0?width:cycleTier==1?width*7/8:width*3/4;
                     vh=cycleTier==0?height:cycleTier==1?height*7/8:height*3/4;
@@ -147,6 +156,7 @@ final class DualPipeline {
                 GLES30.glFinish();
                 synchronized(lock){for(int i=0;i<4;i++){if(readyFence[i]!=0)GLES30.glDeleteSync(readyFence[i]);if(releaseFence[i]!=0)GLES30.glDeleteSync(releaseFence[i]);readyFence[i]=releaseFence[i]=0;}}
                 for(MainActivity.Lab.Target t:targets)if(t!=null)t.free();
+                if(sharedMetadata){GLES30.glDeleteTextures(2,metaId,0);GLES30.glDeleteTextures(2,metaDepth,0);}
                 if(r!=null){
                     for(MainActivity.Lab.Target t:r.low)if(t!=null)t.free();for(MainActivity.Lab.Target t:r.lowReduced)if(t!=null)t.free();
                     for(int p:r.specCPU)if(p!=0)GLES30.glDeleteProgram(p);
@@ -186,8 +196,10 @@ final class DualPipeline {
                 long n=System.nanoTime();if(windowStart==0)windowStart=n;
                 if(n-windowStart>=1000000000L){
                     boolean valid=gpuRealSamples>=4&&gpuFGSamples>=4&&gpuMeasuredTier==tier&&activeMult==requestedMult;
+                    production.update(n,windowStarved,windowSkipped);
+                    policy.depth=production.depth;
                     policy.update(n,windowStarved,windowSkipped,gpuReal,gpuFG,gpuMeasuredTier,valid,parent.owner.thermal,resolution,dynamicSR?3:2,adaptiveMult,mult,period/1e6);
-                    tier=policy.tier;depth=policy.depth;requestedMult=policy.mult;depthChanges=policy.depthChanges;tierChanges=policy.tierChanges;multChanges=policy.multChanges;predictedLoad=policy.predicted;
+                    policy.depth=production.depth;tier=policy.tier;depth=production.depth;requestedMult=policy.mult;depthChanges=production.changes;tierChanges=policy.tierChanges;multChanges=policy.multChanges;predictedLoad=policy.predicted;
                     windowStart=n;windowStarved=windowSkipped=0;lock.notifyAll();
                 }
             }
@@ -195,7 +207,8 @@ final class DualPipeline {
         return out;
     }
     long[] diagnostics(){synchronized(lock){return new long[]{queueWaitNs,slotWaitNs,queueWaitCount,slotWaitCount,emptyMiss,fenceMiss,realFenceMiss,fgFenceMiss,reserveFrames[0],reserveFrames[1]};}}
-    String diagnosticReport(long[] before){long[] a=diagnostics();if(before!=null)for(int i=0;i<a.length;i++)a[i]-=before[i];double r,f; synchronized(lock){r=reserve.estimate(true);f=reserve.estimate(false);}return String.format(java.util.Locale.US,"Queue-full wait %.1f ms (%d polls) | no-free-slot wait %.1f ms (%d polls) | empty misses %d | fence misses %d (real %d / FG %d) | effective depth frames [%d, %d] | predicted ready Real/FG %.2f/%.2f ms",a[0]/1e6,a[2],a[1]/1e6,a[3],a[4],a[5],a[6],a[7],a[8],a[9],r,f);}
+    String diagnosticReport(long[] before){long[] a=diagnostics();if(before!=null)for(int i=0;i<a.length;i++)a[i]-=before[i];double r,f; synchronized(lock){r=reserve.estimate(true);f=reserve.estimate(false);}return String.format(java.util.Locale.US,"Queue-full wait %.1f ms (%d waits) | no-free-slot wait %.1f ms (%d waits) | empty misses %d | fence misses %d (real %d / FG %d) | effective depth frames [%d, %d] | predicted ready Real/FG %.2f/%.2f ms",a[0]/1e6,a[2],a[1]/1e6,a[3],a[4],a[5],a[6],a[7],a[8],a[9],r,f);}
+    String memoryReport(){return String.format(java.util.Locale.US,"Output metadata %s | output texture estimate %.2f MiB (RGBA8+RG8+D24 assumed 4 bytes depth)",sharedMetadata?"shared 2 pairs":"private 4 pairs",width*(double)height*(4*4+(sharedMetadata?2:4)*6)/(1024*1024));}
     void releaseCamera(){frozen=false;loadRepeat=1;}
     int[] counts(){synchronized(lock){return new int[]{depthFrames[0],depthFrames[1],tierFrames[0],tierFrames[1],tierFrames[2],tierFrames[3],multFrames[0],multFrames[1],multFrames[2],depthChanges,tierChanges,multChanges};}}
     String distribution(int[] before){int[] a=counts();if(before!=null)for(int i=0;i<a.length;i++)a[i]-=before[i];return "depth frames "+java.util.Arrays.toString(java.util.Arrays.copyOfRange(a,0,2))+" | tier frames "+java.util.Arrays.toString(java.util.Arrays.copyOfRange(a,2,6))+" | FG mult frames "+java.util.Arrays.toString(java.util.Arrays.copyOfRange(a,6,9))+" | depth/tier/mult switches "+a[9]+"/"+a[10]+"/"+a[11];}

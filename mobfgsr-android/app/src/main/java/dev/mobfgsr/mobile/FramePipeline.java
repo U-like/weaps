@@ -29,18 +29,22 @@ final class FramePipeline {
     }
     static double percentile(double[] a,int n,double q){if(n<=0)return 0;double[] b=java.util.Arrays.copyOf(a,n);java.util.Arrays.sort(b);return b[Math.max(0,(int)Math.ceil(n*q)-1)];}
     static final class Stats {
-        final double[] interval=new double[8192],age=new double[8192];
+        final double[] interval,age;final TimedSamples recentInterval,recentAge;
+        Stats(){this(0);}
+        Stats(long window){int capacity=window==0?32768:1024;interval=new double[capacity];age=new double[capacity];recentInterval=new TimedSamples(capacity,window);recentAge=new TimedSamples(capacity,window);}
+        double pInterval(double q){return recentInterval.percentile(System.nanoTime(),q);}
+        double pAge(double q){return recentAge.percentile(System.nanoTime(),q);}
         int generated,real,shown,repeat,missed,late,shortCount,intervalN,intervalPos,ageN,agePos;long last;
-        void reset(){generated=real=shown=repeat=missed=late=shortCount=intervalN=intervalPos=ageN=agePos=0;last=0;}
+        void reset(){generated=real=shown=repeat=missed=late=shortCount=intervalN=intervalPos=ageN=agePos=0;last=0;recentInterval.reset();recentAge.reset();}
         void produce(boolean r){generated++;if(r)real++;}
         void present(long n,long period,long enqueued){present(n,period,enqueued,period,period);}
         void present(long n,long period,long enqueued,long min,long max){
-            shown++;if(last!=0&&n>last){double ms=(n-last)/1e6;interval[intervalPos++%interval.length]=ms;intervalN=Math.min(interval.length,intervalN+1);if(n-last>max*1.5)late++;if(n-last<min*.75)shortCount++;}
-            last=n;if(enqueued>0){age[agePos++%age.length]=Math.max(0,(n-enqueued)/1e6);ageN=Math.min(age.length,ageN+1);}
+            shown++;if(last!=0&&n>last){double ms=(n-last)/1e6;recentInterval.add(n,ms);interval[intervalPos++%interval.length]=ms;intervalN=Math.min(interval.length,intervalN+1);if(n-last>max*1.5)late++;if(n-last<min*.75)shortCount++;}
+            last=n;if(enqueued>0){recentAge.add(n,Math.max(0,(n-enqueued)/1e6));age[agePos++%age.length]=Math.max(0,(n-enqueued)/1e6);ageN=Math.min(age.length,ageN+1);}
         }
         String report(double seconds,boolean queue){
             return String.format(java.util.Locale.US,"new %.1f/s | real %.1f/s | submitted %.1f/s | submit P50/P99 %.2f/%.2f ms | late %d | short %d | repeats %s | missed slots %s | age P50/P99 %s",
-                generated/seconds,real/seconds,shown/seconds,percentile(interval,intervalN,.5),percentile(interval,intervalN,.99),late,shortCount,queue?Integer.toString(repeat):"n/a",queue?Integer.toString(missed):"n/a",queue?String.format(java.util.Locale.US,"%.2f/%.2f ms",percentile(age,ageN,.5),percentile(age,ageN,.99)):"n/a");
+                generated/seconds,real/seconds,shown/seconds,pInterval(.5),pInterval(.99),late,shortCount,queue?Integer.toString(repeat):"n/a",queue?Integer.toString(missed):"n/a",queue?String.format(java.util.Locale.US,"%.2f/%.2f ms",pAge(.5),pAge(.99)):"n/a");
         }
     }
 }

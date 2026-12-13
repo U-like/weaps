@@ -7,8 +7,8 @@ android {
         applicationId 'dev.mobfgsr.mobile'
         minSdk 24
         targetSdk 36
-        versionCode 27
-        versionName '0.25-native'
+        versionCode 28
+        versionName '0.26-native'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
