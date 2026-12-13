@@ -29,7 +29,7 @@ jobs:
         working-directory: mobfgsr-android
         run: |
           mkdir -p /tmp/mobfgsr-tests
-          javac -d /tmp/mobfgsr-tests app/src/main/java/dev/mobfgsr/mobile/FrameControl.java tests/FrameControlTest.java app/src/main/java/dev/mobfgsr/mobile/StrictPlan.java tests/StrictPlanTest.java tests/ReconstructionTest.java app/src/main/java/dev/mobfgsr/mobile/Geometry.java tests/GeometryTest.java app/src/main/java/dev/mobfgsr/mobile/FramePipeline.java tests/FramePipelineTest.java app/src/main/java/dev/mobfgsr/mobile/SharedSlots.java tests/SharedSlotsTest.java app/src/main/java/dev/mobfgsr/mobile/DualPolicy.java app/src/main/java/dev/mobfgsr/mobile/VsyncStats.java tests/DualPolicyTest.java app/src/main/java/dev/mobfgsr/mobile/PresentHistory.java app/src/main/java/dev/mobfgsr/mobile/VsyncGrid.java tests/PresentProbeTest.java app/src/main/java/dev/mobfgsr/mobile/PredictivePolicy.java app/src/main/java/dev/mobfgsr/mobile/PhaseGrid.java tests/PredictiveTest.java app/src/main/java/dev/mobfgsr/mobile/FrameReserve.java app/src/main/java/dev/mobfgsr/mobile/CadenceBounds.java tests/SchedulingTest.java app/src/main/java/dev/mobfgsr/mobile/ProductionDepth.java app/src/main/java/dev/mobfgsr/mobile/TimedSamples.java tests/ProductionTest.java
+          javac -d /tmp/mobfgsr-tests app/src/main/java/dev/mobfgsr/mobile/FrameControl.java tests/FrameControlTest.java app/src/main/java/dev/mobfgsr/mobile/StrictPlan.java tests/StrictPlanTest.java tests/ReconstructionTest.java app/src/main/java/dev/mobfgsr/mobile/Geometry.java tests/GeometryTest.java app/src/main/java/dev/mobfgsr/mobile/FramePipeline.java tests/FramePipelineTest.java app/src/main/java/dev/mobfgsr/mobile/SharedSlots.java tests/SharedSlotsTest.java app/src/main/java/dev/mobfgsr/mobile/DualPolicy.java app/src/main/java/dev/mobfgsr/mobile/VsyncStats.java tests/DualPolicyTest.java app/src/main/java/dev/mobfgsr/mobile/PresentHistory.java app/src/main/java/dev/mobfgsr/mobile/VsyncGrid.java tests/PresentProbeTest.java app/src/main/java/dev/mobfgsr/mobile/PredictivePolicy.java app/src/main/java/dev/mobfgsr/mobile/PhaseGrid.java tests/PredictiveTest.java app/src/main/java/dev/mobfgsr/mobile/FrameReserve.java app/src/main/java/dev/mobfgsr/mobile/CadenceBounds.java tests/SchedulingTest.java app/src/main/java/dev/mobfgsr/mobile/ProductionDepth.java app/src/main/java/dev/mobfgsr/mobile/TimedSamples.java tests/ProductionTest.java app/src/main/java/dev/mobfgsr/mobile/AutoSuite.java tests/AutoSuiteTest.java
           java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.FrameControlTest
           java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.StrictPlanTest
           java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.ReconstructionTest
@@ -41,6 +41,7 @@ jobs:
           java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.PredictiveTest
           java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.SchedulingTest
           java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.ProductionTest
+          java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.AutoSuiteTest
       - name: Ensure NDK for EGL timestamp JNI
         run: |
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -54,13 +55,13 @@ jobs:
       - name: Verify and stage APK
         run: |
           mkdir -p dist
-          cp mobfgsr-android/app/build/outputs/apk/debug/app-debug.apk dist/MobFGSR-Mobile-v26.apk
-          test -s dist/MobFGSR-Mobile-v26.apk
-          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose dist/MobFGSR-Mobile-v26.apk
+          cp mobfgsr-android/app/build/outputs/apk/debug/app-debug.apk dist/MobFGSR-Mobile-v27.apk
+          test -s dist/MobFGSR-Mobile-v27.apk
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose dist/MobFGSR-Mobile-v27.apk
           cd dist
-          sha256sum MobFGSR-Mobile-v26.apk | tee SHA256SUMS.txt
+          sha256sum MobFGSR-Mobile-v27.apk | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: MobFGSR-Mobile-v26
+          name: MobFGSR-Mobile-v27
           path: dist/
           if-no-files-found: error
