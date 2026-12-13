@@ -33,8 +33,9 @@ final class FramePipeline {
         int generated,real,shown,repeat,missed,late,shortCount,intervalN,intervalPos,ageN,agePos;long last;
         void reset(){generated=real=shown=repeat=missed=late=shortCount=intervalN=intervalPos=ageN=agePos=0;last=0;}
         void produce(boolean r){generated++;if(r)real++;}
-        void present(long n,long period,long enqueued){
-            shown++;if(last!=0&&n>last){double ms=(n-last)/1e6;interval[intervalPos++%interval.length]=ms;intervalN=Math.min(interval.length,intervalN+1);if(n-last>period*1.5)late++;if(n-last<period*.75)shortCount++;}
+        void present(long n,long period,long enqueued){present(n,period,enqueued,period,period);}
+        void present(long n,long period,long enqueued,long min,long max){
+            shown++;if(last!=0&&n>last){double ms=(n-last)/1e6;interval[intervalPos++%interval.length]=ms;intervalN=Math.min(interval.length,intervalN+1);if(n-last>max*1.5)late++;if(n-last<min*.75)shortCount++;}
             last=n;if(enqueued>0){age[agePos++%age.length]=Math.max(0,(n-enqueued)/1e6);ageN=Math.min(age.length,ageN+1);}
         }
         String report(double seconds,boolean queue){

@@ -71,7 +71,7 @@ public final class MainActivity extends Activity {
         Button gather=button(perf,"GPU timer");gather.setOnClickListener(v->{lab.wantLiveTimer=!lab.wantLiveTimer;gather.setText(lab.wantLiveTimer?"GPU timer":"Timer off");});
         Button pacing=button(perf,"Pace v15");pacing.setOnClickListener(v->{lab.wantPace=(lab.wantPace+1)%3;pacing.setText(new String[]{"Pace v15","Pace even","Pace v14"}[lab.wantPace]);});
         Button dyn=button(perf,"Dyn SR on");dyn.setOnClickListener(v->{lab.wantDynamicSR=!lab.wantDynamicSR;dyn.setText(lab.wantDynamicSR?"Dyn SR on":"Dyn SR off");});
-        Button reportBtn=button(perf,"Results");reportBtn.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("MobFGSR v24 measurements").setMessage(lab.lastReport).setPositiveButton("OK",null).setNeutralButton("Copy",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(android.content.ClipData.newPlainText("MobFGSR",lab.lastReport));}).show());
+        Button reportBtn=button(perf,"Results");reportBtn.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("MobFGSR v25 measurements").setMessage(lab.lastReport).setPositiveButton("OK",null).setNeutralButton("Copy",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(android.content.ClipData.newPlainText("MobFGSR",lab.lastReport));}).show());
         LinearLayout pipeRow=new LinearLayout(this);top.addView(pipeRow);
         Button pipeButton=button(pipeRow,"Pipe Auto");pipeButton.setOnClickListener(v->{lab.wantPipe=(lab.wantPipe+1)%6;pipeButton.setText(new String[]{"Pipe Auto","Pipe direct","Dual 1","Dual 2","Old Q1","Old Q2"}[lab.wantPipe]);});
         Button pipeTest=button(pipeRow,"Pipe A/B");pipeTest.setOnClickListener(v->{if(lab.pipeTesting)lab.pipeCancel=true;else lab.pipeTestRequested=true;});
@@ -153,13 +153,13 @@ public final class MainActivity extends Activity {
         volatile int wantPipe=0;volatile boolean pipeTesting=false,pipeCancel=false,pipeTestRequested=false;
         DualPipeline dual;boolean dualUnavailable=false;
         volatile boolean soakRequested=false,loadRequested=false,rateRequested=false,wantGrid=true,wantAdaptiveFG=false;boolean soakTesting=false,loadTesting=false,rateTesting=false,rateQuality=false;
-        int rateQualityIndex=0;final double[] rateMse=new double[3],rateSsim=new double[3];int[] stageCounts=null;
+        int rateQualityIndex=0;final double[] rateMse=new double[3],rateSsim=new double[3];int[] stageCounts=null;long[] stageDiagnostics=null;
         final PresentProbe presentProbe=new PresentProbe();long contentSerial=0;int loadStage=0;
         final String[] loadResults=new String[3];
         final VsyncStats vsyncLive=new VsyncStats(),vsyncTrial=new VsyncStats();String dualSignature="";int dualPending=0;long dualLastPresent=0;
         int activePipe=0,testStage=0;long testStageStart=0,testMeasureStart=0,simNext=0;boolean measuring=false,queueStarted=false,pipeUnavailable=false;
         String pipelineReport="",testSignature="",pipeError="";
-        float testYaw,testRefresh,testRefreshMin,testRefreshMax;final String[] testResults=new String[3];
+        float testYaw,testRefresh,testRefreshMin,testRefreshMax;final String[] testResults=new String[5];
         final FramePipeline.Slots queue=new FramePipeline.Slots();final FramePipeline.PresentClock presentClock=new FramePipeline.PresentClock();
         final FramePipeline.Stats pipeLive=new FramePipeline.Stats(),pipeTrial=new FramePipeline.Stats();
         Snapshot[] snapshots=new Snapshot[3];int snapshotW=0,snapshotH=0;
@@ -510,7 +510,7 @@ public final class MainActivity extends Activity {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0);GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,nativeT.c);GLES30.glUniform1i(u(errorBlit,"referenceImage"),0);
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1);GLES30.glBindTexture(GLES30.GL_TEXTURE_2D,target.c);GLES30.glUniform1i(u(errorBlit,"image"),1);GLES30.glDrawArrays(GLES30.GL_TRIANGLES,0,3);
         }
-        int frameMultiplier(){return rateTesting?testStage+2:multiplier;}
+        int frameMultiplier(){return rateTesting?Math.min(4,testStage+2):multiplier;}
         double outputRate(){return Math.min(Math.max(30,frameRefresh()),baseFps*frameMultiplier());}
         void adjust(long n,double dt,boolean real,int m){
             if(!real)return;
@@ -546,11 +546,11 @@ public final class MainActivity extends Activity {
         void finishPipeTest(String reason){
             boolean soak=soakTesting,load=loadTesting,rate=rateTesting;boolean keep=soak&&!rate&&reason.equals("Complete")&&wantPipe==0&&dual!=null&&activePipe==5;
             pipeTesting=false;soakTesting=false;loadTesting=false;rateTesting=false;rateQuality=false;pipeCancel=false;pipeTestRequested=false;soakRequested=false;loadRequested=false;rateRequested=false;measuring=false;
-            StringBuilder b=new StringBuilder((rate?"Rate sweep v24":load?"Adaptive load v24":soak?"Adaptive stability v24":"Dual Pipeline A/B v24")+" | "+reason);
-            b.append(String.format(Locale.US," | %s | refresh reference %.2f Hz",rate?"60/90/120 target":load?"45s load test":soak?"60s test":"stage "+(testStage+1)+"/3",testRefresh));
-            for(int i=0;i<3;i++){String result=load?loadResults[i]:testResults[i];if(result!=null)b.append("\n").append(result);}
+            StringBuilder b=new StringBuilder((rate?"Rate sweep v25":load?"Adaptive load v25":soak?"Adaptive stability v25":"Dual Pipeline A/B v25")+" | "+reason);
+            b.append(String.format(Locale.US," | %s | refresh reference %.2f Hz",rate?"60/90/120; 120 depth comparison":load?"45s load test":soak?"60s test":"stage "+(testStage+1)+"/3",testRefresh));
+            for(int i=0;i<(load?3:testResults.length);i++){String result=load?loadResults[i]:testResults[i];if(result!=null)b.append("\n").append(result);}
             b.append("\nProducer retained: ").append(keep?"yes":"no");
-            if(rate)b.append("\nQuality: offline full-resolution Spec CPU using matching geometry against legacy native, two scene samples per synthetic offset; not capture of the live Dual output. 90 FPS on 120 Hz necessarily uses mixed slot intervals.");
+            if(rate)b.append("\nQuality: offline full-resolution Spec CPU using matching geometry against legacy native, two scene samples per synthetic offset; not capture of the live Dual output. 90 FPS on 120 Hz necessarily uses mixed slot intervals; callback late/short bounds account for these. Same offline x4 quality applies to all three 120 FPS queue strategies (not measured again).");
             b.append("\nCamera angle and reference refresh held constant across stages; observed refresh range reported (large changes may confound comparisons).\nSubmission timestamps are GL callback times, not physical display timestamps. Queue age is render-start to selected callback, not touch-to-photon latency. Dual uses shared EGL context, direct render-to-texture and producer/consumer fences. Choreographer timestamps schedule selection; EGL display present is reported separately where supported. Display timestamps are not touch-to-photon measurements. VSync selection and callback lag are separate metrics.");
             pipelineReport=b.toString();owner.report(pipelineReport);
             if(keep){dual.releaseCamera();}else{stopDual();resetQueue();activePipe=-1;history=false;phase=0;clock.reset();nextDue=lastEmit=0;}
@@ -559,7 +559,7 @@ public final class MainActivity extends Activity {
             if((pipeTestRequested||soakRequested||loadRequested||rateRequested)&&!pipeTesting){
                 boolean rate=rateRequested,load=loadRequested&&!rate,soak=(soakRequested||load)&&!rate;pipeTestRequested=false;soakRequested=false;loadRequested=false;rateRequested=false;
                 if(mode!=4||(!soak&&automatic)||(load&&!automatic)||(rate&&(baseFps!=30||owner.refresh<118))||wantPace!=0||activeVariant!=3||dualUnavailable||!instancing){pipelineReport="Requires SR+FG, Spec CPU, Pace v15, dual support; AUTO off for A/B or Rate; Rate needs 30 base and 120 Hz display.";return;}soakTesting=soak;loadTesting=load;rateTesting=rate;rateQuality=false;loadStage=0;java.util.Arrays.fill(loadResults,null);
-                java.util.Arrays.fill(testResults,null);pipeTesting=true;pipeCancel=false;testSignature=pipeSignature();testYaw=yaw;testRefresh=owner.refresh;testRefreshMin=testRefreshMax=testRefresh;testStage=0;testStageStart=n;measuring=false;pipeTrial.reset();vsyncTrial.reset();pipelineReport=rate?"Rate sweep: fixed Dual 1, 60/90/120 FPS, 3 s warmup + 8 s measurement each, offline quality after each stage.":load?"Adaptive load: 15 s normal / 15 s repeated render x3 / 15 s recovery; artificial GPU overload.":soak?"Adaptive stability: 3 s warmup + 60 s measurement.":"Dual A/B: direct / dual 1 / dual 2, 3 s warmup + 8 s measurement each.";
+                java.util.Arrays.fill(testResults,null);pipeTesting=true;pipeCancel=false;testSignature=pipeSignature();testYaw=yaw;testRefresh=owner.refresh;testRefreshMin=testRefreshMax=testRefresh;testStage=0;testStageStart=n;measuring=false;pipeTrial.reset();vsyncTrial.reset();pipelineReport=rate?"Rate sweep: 60/90/120 Dual 1, 120 Dual 2, 120 Predictive; 3 s warmup + 8 s measurement each, offline quality at x2/x3/x4.":load?"Adaptive load: 15 s normal / 15 s repeated render x3 / 15 s recovery; artificial GPU overload.":soak?"Adaptive stability: 3 s warmup + 60 s measurement.":"Dual A/B: direct / dual 1 / dual 2, 3 s warmup + 8 s measurement each.";
                 stopDual();resetQueue();activePipe=-1;
             }
             if(!pipeTesting)return;
@@ -567,18 +567,19 @@ public final class MainActivity extends Activity {
             if(stop!=null){finishPipeTest("Stopped: "+stop);return;}
             testRefreshMin=Math.min(testRefreshMin,owner.refresh);testRefreshMax=Math.max(testRefreshMax,owner.refresh);
             if((rateTesting||soakTesting||testStage>0)&&(dual==null||!dual.initialized)){if(dual!=null&&n-dual.createdNanos>15000000000L){dualUnavailable=true;finishPipeTest("Producer initialization timeout");return;}testStageStart=n;return;}
-            if(!measuring&&n-testStageStart>=3000000000L){measuring=true;testMeasureStart=n;pipeTrial.reset();vsyncTrial.reset();presentProbe.reset();stageCounts=dual==null?null:dual.counts();}
+            if(!measuring&&n-testStageStart>=3000000000L){measuring=true;testMeasureStart=n;pipeTrial.reset();vsyncTrial.reset();presentProbe.reset();stageCounts=dual==null?null:dual.counts();stageDiagnostics=dual==null?null:dual.diagnostics();}
             if(loadTesting&&measuring&&n-testMeasureStart>=15000000000L){
                 double secs=(n-testMeasureStart)*1e-9;
-                loadResults[loadStage]=(loadStage==0?"Normal":loadStage==1?"Artificial x3 render":"Recovery")+" | "+pipeTrial.report(secs,true)+gpuDescription()+"\n"+vsyncTrial.report()+"\n"+presentProbe.report()+"\n"+dual.distribution(stageCounts);
+                loadResults[loadStage]=(loadStage==0?"Normal":loadStage==1?"Artificial x3 render":"Recovery")+" | "+pipeTrial.report(secs,true)+gpuDescription()+"\n"+vsyncTrial.report()+"\n"+presentProbe.report()+"\n"+dual.distribution(stageCounts)+"\n"+dual.diagnosticReport(stageDiagnostics);
                 if(loadStage==2){finishPipeTest("Complete");return;}
-                loadStage++;dual.loadRepeat=loadStage==1?3:1;testMeasureStart=n;pipeTrial.reset();vsyncTrial.reset();presentProbe.reset();stageCounts=dual.counts();return;
+                loadStage++;dual.loadRepeat=loadStage==1?3:1;testMeasureStart=n;pipeTrial.reset();vsyncTrial.reset();presentProbe.reset();stageCounts=dual.counts();stageDiagnostics=dual.diagnostics();return;
             }
             if(!loadTesting&&measuring&&n-testMeasureStart>=(soakTesting?60000000000L:8000000000L)){
                 double seconds=(n-testMeasureStart)*1e-9;
-                testResults[testStage]=(rateTesting?(30*(testStage+2))+" FPS fixed FG x"+(testStage+2):soakTesting?"Adaptive":testStage==0?"Direct":testStage==1?"Dual 1":"Dual 2")+" | "+pipeTrial.report(seconds,rateTesting||soakTesting||testStage!=0)+String.format(Locale.US," | refresh %.2f..%.2f Hz",testRefreshMin,testRefreshMax)+gpuDescription()+(dual==null?"":"\n"+vsyncTrial.report()+"\nMeasured stage "+dual.distribution(stageCounts))+"\n"+presentProbe.report();
-                if(rateTesting){stopDual();resetQueue();activePipe=-1;rateQuality=true;rateQualityIndex=0;measuring=false;java.util.Arrays.fill(rateMse,0);java.util.Arrays.fill(rateSsim,0);return;}
-                if(soakTesting||testStage==2){finishPipeTest("Complete");return;}
+                testResults[testStage]=(rateTesting?(30*frameMultiplier())+" FPS FG x"+frameMultiplier()+" | "+(testStage==3?"Dual 2":testStage==4?"Predictive":"Dual 1"):soakTesting?"Adaptive":testStage==0?"Direct":testStage==1?"Dual 1":"Dual 2")+" | "+pipeTrial.report(seconds,rateTesting||soakTesting||testStage!=0)+String.format(Locale.US," | refresh %.2f..%.2f Hz",testRefreshMin,testRefreshMax)+gpuDescription()+(dual==null?"":"\n"+vsyncTrial.report()+"\nMeasured stage "+dual.distribution(stageCounts)+"\n"+dual.diagnosticReport(stageDiagnostics))+"\n"+presentProbe.report();
+                if(rateTesting&&testStage<3){stopDual();resetQueue();activePipe=-1;rateQuality=true;rateQualityIndex=0;measuring=false;java.util.Arrays.fill(rateMse,0);java.util.Arrays.fill(rateSsim,0);return;}
+                if(rateTesting&&testStage==4){finishPipeTest("Complete");return;}
+                if(soakTesting||(!rateTesting&&testStage==2)){finishPipeTest("Complete");return;}
                 testStage++;testStageStart=n;testRefreshMin=testRefreshMax=owner.refresh;measuring=false;pipeTrial.reset();vsyncTrial.reset();stopDual();resetQueue();activePipe=-1;
             }
         }
@@ -601,7 +602,6 @@ public final class MainActivity extends Activity {
                 StringBuilder out=new StringBuilder(testResults[testStage]);
                 for(int i=0;i<positions;i++)out.append(String.format(Locale.US,"\nFG offset %d/%d: %.2f dB / %.4f SSIM",i+1,m,psnr(rateMse[i]),rateSsim[i]));
                 testResults[testStage]=out.toString();rateQuality=false;
-                if(testStage==2){finishPipeTest("Complete");return;}
                 testStage++;testStageStart=System.nanoTime();testRefreshMin=testRefreshMax=owner.refresh;pipeTrial.reset();vsyncTrial.reset();resetQueue();activePipe=-1;
             }
         }
@@ -620,13 +620,13 @@ public final class MainActivity extends Activity {
             vsyncLive.add(n,t.vsync,t.shown,t.repeat,t.missed);if(pipeTesting&&measuring)vsyncTrial.add(n,t.vsync,t.shown,t.repeat,t.missed);
             frames+=t.generated;reals+=t.real;pipeLive.generated+=t.generated;pipeLive.real+=t.real;
             if(pipeTesting&&measuring){pipeTrial.generated+=t.generated;pipeTrial.real+=t.real;}
-            if(t.shown){recordPresent(n,period,t.stamp);if(dualLastPresent!=0){double dt=(n-dualLastPresent)/1e6;intervals[intervalPos++%intervals.length]=dt;intervalN=Math.min(intervalN+1,intervals.length);if(dt>period/1e6*1.5)late++;if(dt<period/1e6*.75)shortFrames++;}dualLastPresent=n;}
+            if(t.shown){recordPresent(n,period,t.stamp);if(dualLastPresent!=0){double dt=(n-dualLastPresent)/1e6;intervals[intervalPos++%intervals.length]=dt;intervalN=Math.min(intervalN+1,intervals.length);long display=(long)(1e9/Math.max(30,frameRefresh()));if(dt>CadenceBounds.max(period,display)/1e6*1.5)late++;if(dt<CadenceBounds.min(period,display)/1e6*.75)shortFrames++;}dualLastPresent=n;}
             recordMissed(t.missed,t.repeat);
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,0);GLES30.glViewport(0,0,w,h);GLES30.glDisable(GLES30.GL_DEPTH_TEST);GLES30.glClearColor(.035f,.055f,.085f,1);GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT);
             if(t.texture!=0)showCropped(t.texture,tw,th,t.cropW,t.cropH,0,0,w,h);
         }
         void recordProduced(boolean real){pipeLive.produce(real);if(pipeTesting&&measuring)pipeTrial.produce(real);}
-        void recordPresent(long n,long period,long stamp){contentSerial++;pipeLive.present(n,period,stamp);if(pipeTesting&&measuring)pipeTrial.present(n,period,stamp);}
+        void recordPresent(long n,long period,long stamp){contentSerial++;long display=(long)(1e9/Math.max(30,frameRefresh())),min=activePipe>=3?CadenceBounds.min(period,display):period,max=activePipe>=3?CadenceBounds.max(period,display):period;pipeLive.present(n,period,stamp,min,max);if(pipeTesting&&measuring)pipeTrial.present(n,period,stamp,min,max);}
         void recordMissed(int count,boolean underrun){
             if(count>0){pipeLive.missed+=count;pipeLive.repeat+=count;if(pipeTesting&&measuring){pipeTrial.missed+=count;pipeTrial.repeat+=count;}}
             if(underrun){pipeLive.repeat++;if(pipeTesting&&measuring)pipeTrial.repeat++;}
@@ -937,7 +937,7 @@ public final class MainActivity extends Activity {
                 int m=mode;if(m!=lastMode){stopDual();resetQueue();history=false;phase=0;over=under=0;lastMode=m;nextDue=lastEmit=0;clock.reset();resetLive();policy.switched(n);intervalN=intervalPos=0;transN=transPos=0;frames=reals=callbacks=late=shortFrames=0;reportStart=n;}
                 if(rateQuality){rateQualityChunk(n);return;}
                 updatePipeTest(n);if(rateQuality){blankBenchmarkScreen();return;}n=System.nanoTime();
-                int requested=pipeTesting?(rateTesting?3:soakTesting?5:testStage==0?0:testStage+2):wantPipe==0?5:wantPipe==1?0:wantPipe<=3?wantPipe+1:wantPipe-3;
+                int requested=pipeTesting?(rateTesting?(testStage==3?4:testStage==4?6:3):soakTesting?5:testStage==0?0:testStage+2):wantPipe==0?5:wantPipe==1?0:wantPipe<=3?wantPipe+1:wantPipe-3;
                 int selectedPipe=m==4?(requested>=3?(dualUnavailable||(automatic&&requested!=5)||activeVariant!=3||!instancing?0:requested):(pipeUnavailable?0:requested)):0;
                 switchPipe(selectedPipe,n);if(activePipe<3)owner.setVsyncDriven(false);
                 long period=(long)(1e9/outputRate());
@@ -974,10 +974,11 @@ public final class MainActivity extends Activity {
                     s+=String.format(Locale.US,"\n%d×%d | %d objs / %,d tris | %d lights | %d×%d FPS (cap %.0f) | thermal %s / battery %s | %s",tw,th,objectCount,objectCount*vertexCount/3,lightCount,baseFps,frameMultiplier(),outputRate(),thermal,temp,instancing?"VBO":"fallback");
                     s+=String.format(Locale.US," | Geo %s | last %d/%d instances",GEO[activeGeom],lastVisible,objectCount);
                     s+=String.format(Locale.US," | Pace %s | P50 %.1f ms | short %d",appliedPace==1?"even":appliedPace==2?"v14":"v15",percentile(intervals,intervalN,.50),shortFrames);
-                    s+="\nPipe "+(activePipe==0?"direct":activePipe==5?"adaptive":activePipe>=3?"dual "+(activePipe-2):"old "+activePipe)+" | queued "+(activePipe>=3?dualPending:queue.count)+" | "+pipeLive.report(seconds,activePipe>0);
-                    if(dual!=null)s+="\nDual depth "+dual.depth+" | tier "+dual.tier+" | FG actual x"+dual.activeMult+" | requested x"+dual.requestedMult+" | depth/tier/mult switches "+dual.depthChanges+"/"+dual.tierChanges+"/"+dual.multChanges+" | predicted load "+(Double.isFinite(dual.predictedLoad)?String.format(Locale.US,"%.1f%%",dual.predictedLoad*100):"n/a")+" | "+vsyncLive.report();
+                    s+="\nPipe "+(activePipe==0?"direct":activePipe==5?"adaptive":activePipe==6?"predictive":activePipe>=3?"dual "+(activePipe-2):"old "+activePipe)+" | queued "+(activePipe>=3?dualPending:queue.count)+" | "+pipeLive.report(seconds,activePipe>0);
+                    if(dual!=null)s+="\nDual depth "+dual.depth+" | effective "+dual.effectiveDepth+" | tier "+dual.tier+" | FG actual x"+dual.activeMult+" | requested x"+dual.requestedMult+" | depth/tier/mult switches "+dual.depthChanges+"/"+dual.tierChanges+"/"+dual.multChanges+" | predicted load "+(Double.isFinite(dual.predictedLoad)?String.format(Locale.US,"%.1f%%",dual.predictedLoad*100):"n/a")+" | "+vsyncLive.report();
                     s+="\nSync "+(wantGrid?"grid":"v22")+" | "+presentProbe.report();
-                    if(pipeTesting)s+="\n"+(rateTesting?"Rate "+(30*(testStage+2))+" FPS":loadTesting?"Load stage "+(loadStage+1)+"/3":soakTesting?"Stability":"Pipe A/B stage "+(testStage+1)+"/3")+" "+(measuring?"measuring":"warming")+" "+String.format(Locale.US,"%.1f s",(n-(measuring?testMeasureStart:testStageStart))*1e-9);
+                    if(dual!=null)s+="\n"+dual.diagnosticReport(null);
+                    if(pipeTesting)s+="\n"+(rateTesting?"Rate "+(30*frameMultiplier())+" FPS "+(testStage+1)+"/5":loadTesting?"Load stage "+(loadStage+1)+"/3":soakTesting?"Stability":"Pipe A/B stage "+(testStage+1)+"/3")+" "+(measuring?"measuring":"warming")+" "+String.format(Locale.US,"%.1f s",(n-(measuring?testMeasureStart:testStageStart))*1e-9);
                     if(!pipeError.isEmpty())s+="\n"+pipeError;if(!pipelineReport.isEmpty())s+="\n"+pipelineReport;
                     if(m==0)s+=" | TL Native TR Low BL FG BR SR+FG";if(m==6)s+=" | error ×5";
                     if(!benchmark.isEmpty())s+="\n"+benchmark;
