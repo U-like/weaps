@@ -25,12 +25,9 @@ jobs:
           test -x "$SDKMGR"
           yes | "$SDKMGR" --licenses >/dev/null || true
           "$SDKMGR" --install 'platforms;android-36' 'build-tools;36.0.0'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-      - name: Assemble debug APK
+      - name: Assemble debug APK using Android SDK tools
         working-directory: mobfgsr-android
-        run: gradle --no-daemon :app:assembleDebug
+        run: bash build-sdk-only.sh
       - name: Verify and stage APK
         run: |
           mkdir -p dist
