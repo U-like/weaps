@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' version '8.10.1' }
+android {
+    namespace 'dev.mobfgsr.mobile'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    defaultConfig {
+        applicationId 'dev.mobfgsr.mobile'
+        minSdk 24
+        targetSdk 36
+        versionCode 13
+        versionName '0.13-native'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

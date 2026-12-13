@@ -1,0 +1,46 @@
+name: MobFGSR Android APK
+on:
+  push:
+    branches: [mobfgsr-android-lab]
+    paths:
+      - 'mobfgsr-android/**'
+      - '.github/workflows/mobfgsr-android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android API 36
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMGR="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+          test -x "$SDKMGR"
+          yes | "$SDKMGR" --licenses >/dev/null || true
+          "$SDKMGR" --install 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Assemble debug APK
+        working-directory: mobfgsr-android
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify and stage APK
+        run: |
+          mkdir -p dist
+          cp mobfgsr-android/app/build/outputs/apk/debug/app-debug.apk dist/MobFGSR-Mobile-v13.apk
+          test -s dist/MobFGSR-Mobile-v13.apk
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose dist/MobFGSR-Mobile-v13.apk
+          cd dist
+          sha256sum MobFGSR-Mobile-v13.apk | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MobFGSR-Mobile-v13
+          path: dist/
+          if-no-files-found: error
