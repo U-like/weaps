@@ -29,7 +29,7 @@ jobs:
         working-directory: mobfgsr-android
         run: |
           mkdir -p /tmp/mobfgsr-tests
-          javac -d /tmp/mobfgsr-tests app/src/main/java/dev/mobfgsr/mobile/FrameControl.java tests/FrameControlTest.java app/src/main/java/dev/mobfgsr/mobile/StrictPlan.java tests/StrictPlanTest.java tests/ReconstructionTest.java app/src/main/java/dev/mobfgsr/mobile/Geometry.java tests/GeometryTest.java app/src/main/java/dev/mobfgsr/mobile/FramePipeline.java tests/FramePipelineTest.java app/src/main/java/dev/mobfgsr/mobile/SharedSlots.java tests/SharedSlotsTest.java app/src/main/java/dev/mobfgsr/mobile/DualPolicy.java app/src/main/java/dev/mobfgsr/mobile/VsyncStats.java tests/DualPolicyTest.java
+          javac -d /tmp/mobfgsr-tests app/src/main/java/dev/mobfgsr/mobile/FrameControl.java tests/FrameControlTest.java app/src/main/java/dev/mobfgsr/mobile/StrictPlan.java tests/StrictPlanTest.java tests/ReconstructionTest.java app/src/main/java/dev/mobfgsr/mobile/Geometry.java tests/GeometryTest.java app/src/main/java/dev/mobfgsr/mobile/FramePipeline.java tests/FramePipelineTest.java app/src/main/java/dev/mobfgsr/mobile/SharedSlots.java tests/SharedSlotsTest.java app/src/main/java/dev/mobfgsr/mobile/DualPolicy.java app/src/main/java/dev/mobfgsr/mobile/VsyncStats.java tests/DualPolicyTest.java app/src/main/java/dev/mobfgsr/mobile/PresentHistory.java app/src/main/java/dev/mobfgsr/mobile/VsyncGrid.java tests/PresentProbeTest.java
           java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.FrameControlTest
           java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.StrictPlanTest
           java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.ReconstructionTest
@@ -37,19 +37,27 @@ jobs:
           java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.FramePipelineTest
           java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.SharedSlotsTest
           java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.DualPolicyTest
+          java -cp /tmp/mobfgsr-tests dev.mobfgsr.mobile.PresentProbeTest
+      - name: Ensure NDK for EGL timestamp JNI
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if ! find "$SDK_ROOT/ndk" -path '*/bin/clang++' -print -quit 2>/dev/null | grep -q .; then
+            SDKMGR="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+            "$SDKMGR" --install 'ndk;27.2.12479018'
+          fi
       - name: Assemble debug APK using Android SDK tools
         working-directory: mobfgsr-android
         run: bash build-sdk-only.sh
       - name: Verify and stage APK
         run: |
           mkdir -p dist
-          cp mobfgsr-android/app/build/outputs/apk/debug/app-debug.apk dist/MobFGSR-Mobile-v22.apk
-          test -s dist/MobFGSR-Mobile-v22.apk
-          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose dist/MobFGSR-Mobile-v22.apk
+          cp mobfgsr-android/app/build/outputs/apk/debug/app-debug.apk dist/MobFGSR-Mobile-v23.apk
+          test -s dist/MobFGSR-Mobile-v23.apk
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose dist/MobFGSR-Mobile-v23.apk
           cd dist
-          sha256sum MobFGSR-Mobile-v22.apk | tee SHA256SUMS.txt
+          sha256sum MobFGSR-Mobile-v23.apk | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: MobFGSR-Mobile-v22
+          name: MobFGSR-Mobile-v23
           path: dist/
           if-no-files-found: error

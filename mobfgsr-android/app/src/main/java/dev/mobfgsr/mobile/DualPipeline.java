@@ -20,7 +20,10 @@ final class DualPipeline {
     private final int[] cropW=new int[4],cropH=new int[4];
     private final int[] tierFrames=new int[4],depthFrames=new int[2];
     final long createdNanos=System.nanoTime();
-    private final boolean stress,timer,compact,frozen;
+    private final boolean stress,timer,compact,gridSync;private volatile boolean frozen;
+    private final long displayPeriod;
+    private final VsyncGrid grid=new VsyncGrid();
+    volatile int loadRepeat=1;
     private final float fixedYaw;
     private final long period;
     private final float[] centers;
@@ -42,7 +45,7 @@ final class DualPipeline {
         int texture,generated,real,missed,pending,cropW,cropH;boolean shown,repeat;long stamp,vsync;
     }
     DualPipeline(MainActivity.Lab p,int queueDepth,long period){
-        parent=p;adaptive=queueDepth==3;depth=adaptive?1:queueDepth;resolution=adaptive&&p.automatic;dynamicSR=p.dynamicSR;this.period=period;width=p.tw;height=p.th;objects=p.objectCount;detail=p.meshDetail;lights=p.lightCount;mult=p.multiplier;geometry=p.activeGeom;stress=p.stress;fixedYaw=p.frameYaw();frozen=p.pipeTesting;timer=p.appliedLiveTimer;compact=p.compactAvailable;centers=p.centers.clone();
+        parent=p;adaptive=queueDepth==3;depth=adaptive?1:queueDepth;resolution=adaptive&&p.automatic;dynamicSR=p.dynamicSR;this.period=period;width=p.tw;height=p.th;objects=p.objectCount;detail=p.meshDetail;lights=p.lightCount;mult=p.multiplier;geometry=p.activeGeom;stress=p.stress;fixedYaw=p.frameYaw();frozen=p.pipeTesting;gridSync=p.wantGrid;displayPeriod=(long)(1e9/Math.max(30,p.frameRefresh()));timer=p.appliedLiveTimer;compact=p.compactAvailable;centers=p.centers.clone();
         display=EGL14.eglGetCurrentDisplay();share=EGL14.eglGetCurrentContext();
         if(display==EGL14.EGL_NO_DISPLAY||share==EGL14.EGL_NO_CONTEXT)throw new IllegalStateException("no EGL context");
         int[] id=new int[1];if(!EGL14.eglQueryContext(display,share,EGL14.EGL_CONFIG_ID,id,0))throw new IllegalStateException("EGL config query");
@@ -95,8 +98,10 @@ final class DualPipeline {
                 r.beginLive(real);
                 if(real){
                     MainActivity.Lab.Target low=cycleTier>=3&&r.lowReduced[0]!=null?r.lowReduced[0]:r.low[0];float jx=(sequence%2==0?.25f:-.25f)*2/low.w,jy=(sequence%4<2?.25f:-.25f)*2/low.h;sequence++;
-                    r.render(low,0,t,a,t,a,null,null,jx,jy,0,0);
-                    r.render(targets[i],2,t,a,lastT,lastAngle,history<0?null:targets[history],low,jx,jy,0,0);
+                    int repeat=loadRepeat;for(int pass=0;pass<repeat;pass++){
+                        r.render(low,0,t,a,t,a,null,null,jx,jy,0,0);
+                        r.render(targets[i],2,t,a,lastT,lastAngle,history<0?null:targets[history],low,jx,jy,0,0);
+                    }
                     history=i;lastT=t;lastAngle=a;
                 }else{
                     vw=cycleTier==0?width:cycleTier==1?width*7/8:width*3/4;
@@ -104,7 +109,7 @@ final class DualPipeline {
                     MainActivity.Lab.Target dst=targets[i];
                     // Lower-resolution FG viewport; ID/depth never used as history.
                     dst.w=vw;dst.h=vh;
-                    try{r.render(dst,1,t,a,lastT,lastAngle,targets[history],null,0,0,0,0);}
+                    try{int repeat=loadRepeat;for(int pass=0;pass<repeat;pass++)r.render(dst,1,t,a,lastT,lastAngle,targets[history],null,0,0,0,0);}
                     finally{dst.w=width;dst.h=height;}
                 }
                 r.endLive();long fence=GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE,0);if(fence==0)throw new IllegalStateException("producer fence");
@@ -139,9 +144,9 @@ final class DualPipeline {
             out.generated=generated;out.real=realGenerated;generated=realGenerated=0;
             if(!error.isEmpty())throw new IllegalStateException(error);
             int next=slots.peek();boolean ready=next>=0&&signaled(readyFence[next]);
-            if(!started&&slots.count>=depth&&ready){started=true;clock.reset();}
+            if(!started&&slots.count>=depth&&ready){started=true;clock.reset();grid.reset();}
             if(started&&vsync>0&&vsync!=lastVsync){
-                lastVsync=vsync;int due=clock.due(vsync,period,period/10);out.vsync=vsync;
+                lastVsync=vsync;int due=gridSync?grid.due(vsync,period,displayPeriod):-1;if(due<0)due=clock.due(vsync,period,period/10);out.vsync=vsync;
                 if(due>0){
                     out.missed=due-1;
                     if(ready){
@@ -166,6 +171,7 @@ final class DualPipeline {
         }
         return out;
     }
+    void releaseCamera(){frozen=false;loadRepeat=1;}
     String distribution(){synchronized(lock){return java.util.Arrays.toString(depthFrames)+" | tier frames "+java.util.Arrays.toString(tierFrames)+" | depth switches "+depthChanges+" | tier switches "+tierChanges;}}
     void close(){
         GLES30.glFinish();stop=true;synchronized(lock){lock.notifyAll();}
