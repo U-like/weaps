@@ -34,13 +34,13 @@ jobs:
       - name: Verify and stage APK
         run: |
           mkdir -p dist
-          cp mobfgsr-android/app/build/outputs/apk/debug/app-debug.apk dist/MobFGSR-Mobile-v13.1.apk
-          test -s dist/MobFGSR-Mobile-v13.1.apk
-          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose dist/MobFGSR-Mobile-v13.1.apk
+          cp mobfgsr-android/app/build/outputs/apk/debug/app-debug.apk dist/MobFGSR-Mobile-v14.apk
+          test -s dist/MobFGSR-Mobile-v14.apk
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose dist/MobFGSR-Mobile-v14.apk
           cd dist
-          sha256sum MobFGSR-Mobile-v13.1.apk | tee SHA256SUMS.txt
+          sha256sum MobFGSR-Mobile-v14.apk | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: MobFGSR-Mobile-v13.1
+          name: MobFGSR-Mobile-v14
           path: dist/
           if-no-files-found: error
