@@ -631,7 +631,7 @@ public final class MainActivity extends Activity {
             }
             if(n-suiteUiAt>=1000000000L){
                 suiteUiAt=n;owner.report(suitePreparing?"Preparing 120 Hz":"Cooling between tests");
-                owner.banner(suitePreparing?"Подготовка 120 Гц • "+elapsed+" / 8 с":"Охлаждение • этап "+(suite.stage+1)+"/"+AutoSuite.SECONDS.length • "+elapsed+" / 90 с",AutoSuite.progress(suite.stage,0));
+                owner.banner(suitePreparing?"Подготовка 120 Гц • "+elapsed+" / 8 с":"Охлаждение • этап "+(suite.stage+1)+"/"+AutoSuite.SECONDS.length+" • "+elapsed+" / 90 с",AutoSuite.progress(suite.stage,0));
             }
             blankBenchmarkScreen();return true;
         }
@@ -640,7 +640,7 @@ public final class MainActivity extends Activity {
             double elapsed=Math.max(0,(n-(measuring?testMeasureStart:testStageStart))*1e-9);
             int duration=measuring?(enduranceTesting?180:loadTesting?15:soakTesting?60:8):3;
             double stageElapsed=measuring?(loadTesting?loadStage*15+elapsed:elapsed):0;
-            String label=suite!=null?"Автотест "+(suite.stage+1)+"/"+AutoSuite.SECONDS.length • "+AutoSuite.NAMES[suite.stage]:enduranceTesting?"Endurance":loadTesting?"Load "+(loadStage+1)+"/3":rateTesting?"Rate "+(testStage+1)+"/5":soakTesting?"Stability":"Pipe A/B "+(testStage+1)+"/3";
+            String label=suite!=null?"Автотест "+(suite.stage+1)+"/"+AutoSuite.SECONDS.length+" • "+AutoSuite.NAMES[suite.stage]:enduranceTesting?"Endurance":loadTesting?"Load "+(loadStage+1)+"/3":rateTesting?"Rate "+(testStage+1)+"/5":soakTesting?"Stability":"Pipe A/B "+(testStage+1)+"/3";
             String step=dual!=null&&!dual.initialized&&wantValidation?"Проверка 12 кадров":measuring?(loadTesting?new String[]{"Норма","Нагрузка ×3","Восстановление"}[loadStage]:"Измерение"):"Прогрев / подготовка";
             long passed=Math.min(duration,(long)elapsed),left=Math.max(0,duration-passed);
             int progress=suite!=null?AutoSuite.progress(suite.stage,stageElapsed):(int)Math.min(1000,1000*elapsed/duration);
