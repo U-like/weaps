@@ -18,6 +18,7 @@ final class ProductionDepth {
 /** Two metadata pairs suffice: FG never reads its own metadata, and only last Real is history. */
 final class MetadataPair {
     private int history=-1;
+    void reset(){history=-1;}
     int destination(){return history==0?1:0;}
     void commitReal(int pair){if(pair!=destination())throw new IllegalArgumentException("metadata alias");history=pair;}
     int history(){return history;}

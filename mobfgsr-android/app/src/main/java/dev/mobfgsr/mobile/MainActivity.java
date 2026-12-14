@@ -24,6 +24,7 @@ public final class MainActivity extends Activity {
     private ProgressBar testProgress;
     private Button suiteButton,reportButton;
     private final java.util.ArrayList<Button> manualButtons=new java.util.ArrayList<>();
+    private final java.util.ArrayList<View> manualRows=new java.util.ArrayList<>();
     private boolean suiteUi=false,resumed=false;
     private int savedDisplayMode=0;private float savedRefresh=0;
     private Lab lab;
@@ -58,7 +59,7 @@ public final class MainActivity extends Activity {
         LinearLayout suiteRow=new LinearLayout(this);top.addView(suiteRow);
         suiteButton=button(suiteRow,"АВТОТЕСТ / СТАРТ");manualButtons.remove(suiteButton);
         suiteButton.setOnClickListener(v->{if(suiteUi){lab.suiteCancel=true;suiteButton.setEnabled(false);testBanner.setText("Остановка…");}else if(lab.pipeTesting||lab.benchmarkRunning){testBanner.setText("Сначала остановите текущий тест");}else{setSuiteUi(true);requestHighRefresh();lab.suiteRequested=true;testBanner.setText("Подготовка автоматического теста…");}});
-        top.addView(status,new LinearLayout.LayoutParams(-1,-2)); top.addView(buttons);
+        top.addView(status,new LinearLayout.LayoutParams(-1,-2)); top.addView(buttons);manualRows.add(buttons);
         root.addView(top,new LinearLayout.LayoutParams(-1,-2));
         thermalSample();
         lab=new Lab(this);
@@ -69,30 +70,30 @@ public final class MainActivity extends Activity {
         Button stress=button(buttons,"Stress off"); stress.setOnClickListener(v->{lab.stress=!lab.stress;stress.setText(lab.stress?"Stress on":"Stress off");});
         Button bench=button(buttons,"Bench / stop"); bench.setOnClickListener(v->{if(lab.benchmarkRunning)lab.cancelBench=true;else lab.benchRequested=true;});
         Button strict=button(buttons,"Calibrate");strict.setOnClickListener(v->{if(lab.benchmarkRunning)lab.cancelBench=true;else lab.strictRequested=true;});
-        LinearLayout opts=new LinearLayout(this);top.addView(opts);
+        LinearLayout opts=new LinearLayout(this);top.addView(opts);manualRows.add(opts);
         Button resolution=button(opts,"960×432");resolution.setOnClickListener(v->{lab.resolutionChoice=(lab.resolutionChoice+1)%Lab.WIDTHS.length;int width=Lab.WIDTHS[lab.resolutionChoice];resolution.setText(width+"×"+(width*9/20));});
         Button objects=button(opts,"144 objs");objects.setOnClickListener(v->{lab.objectChoice=(lab.objectChoice+1)%Lab.OBJECTS.length;objects.setText(Lab.OBJECTS[lab.objectChoice]+" objs");});
         Button detail=button(opts,"Mesh 1");detail.setOnClickListener(v->{lab.detailChoice=(lab.detailChoice+1)%3;detail.setText("Mesh "+Lab.DETAIL[lab.detailChoice]);});
         Button lights=button(opts,"24 lights");lights.setOnClickListener(v->{lab.lightChoice=(lab.lightChoice+1)%Lab.LIGHTS.length;lights.setText(Lab.LIGHTS[lab.lightChoice]+" lights");});
         Button base=button(opts,"30 base");base.setOnClickListener(v->{lab.baseChoice=(lab.baseChoice+1)%Lab.BASE.length;base.setText(Lab.BASE[lab.baseChoice]+" base");});
         Button mult=button(opts,"FG ×2");mult.setOnClickListener(v->{lab.multChoice=(lab.multChoice+1)%3;mult.setText("FG ×"+(lab.multChoice+2));});
-        LinearLayout perf=new LinearLayout(this);top.addView(perf);
+        LinearLayout perf=new LinearLayout(this);top.addView(perf);manualRows.add(perf);
         Button shader=button(perf,"Shader Auto");shader.setOnClickListener(v->{lab.wantShader=(lab.wantShader+1)%7;shader.setText(Lab.SHADER_BUTTON[lab.wantShader]);});
         Button geom=button(perf,"Geo Auto");geom.setOnClickListener(v->{lab.wantGeom=(lab.wantGeom+1)%5;geom.setText(new String[]{"Geo Auto","Geo raw","Geo index","Geo back","Geo compact"}[lab.wantGeom]);});
         Button gather=button(perf,"GPU timer");gather.setOnClickListener(v->{lab.wantLiveTimer=!lab.wantLiveTimer;gather.setText(lab.wantLiveTimer?"GPU timer":"Timer off");});
         Button pacing=button(perf,"Pace v15");pacing.setOnClickListener(v->{lab.wantPace=(lab.wantPace+1)%3;pacing.setText(new String[]{"Pace v15","Pace even","Pace v14"}[lab.wantPace]);});
         Button dyn=button(perf,"Dyn SR on");dyn.setOnClickListener(v->{lab.wantDynamicSR=!lab.wantDynamicSR;dyn.setText(lab.wantDynamicSR?"Dyn SR on":"Dyn SR off");});
         reportButton=button(perf,"Отчёт");manualButtons.remove(reportButton);reportButton.setOnClickListener(v->{String result=lab.finalReport;if(lab.pipeTesting||lab.benchmarkRunning||suiteUi){testBanner.setText("Тест выполняется — дождитесь завершения");return;}showReport(result.isEmpty()?lab.lastReport:result);});
-        LinearLayout pipeRow=new LinearLayout(this);top.addView(pipeRow);
+        LinearLayout pipeRow=new LinearLayout(this);top.addView(pipeRow);manualRows.add(pipeRow);
         Button pipeButton=button(pipeRow,"Pipe Auto");pipeButton.setOnClickListener(v->{lab.wantPipe=(lab.wantPipe+1)%6;pipeButton.setText(new String[]{"Pipe Auto","Pipe direct","Dual 1","Dual 2","Old Q1","Old Q2"}[lab.wantPipe]);});
         Button pipeTest=button(pipeRow,"Pipe A/B");pipeTest.setOnClickListener(v->{if(lab.pipeTesting)lab.pipeCancel=true;else lab.pipeTestRequested=true;});
         Button soak=button(pipeRow,"Stability 60s");soak.setOnClickListener(v->{if(lab.pipeTesting)lab.pipeCancel=true;else lab.soakRequested=true;});
         Button sync=button(pipeRow,"Sync grid");sync.setOnClickListener(v->{lab.wantGrid=!lab.wantGrid;sync.setText(lab.wantGrid?"Sync grid":"Sync v22");});
         Button load=button(pipeRow,"Load 45s");load.setOnClickListener(v->{if(lab.pipeTesting)lab.pipeCancel=true;else lab.loadRequested=true;});
-        LinearLayout rateRow=new LinearLayout(this);top.addView(rateRow);
+        LinearLayout rateRow=new LinearLayout(this);top.addView(rateRow);manualRows.add(rateRow);
         Button rate=button(rateRow,"Rate 60/90/120");rate.setOnClickListener(v->{if(lab.pipeTesting)lab.pipeCancel=true;else lab.rateRequested=true;});
         Button autoFG=button(rateRow,"FG fixed");autoFG.setOnClickListener(v->{lab.wantAdaptiveFG=!lab.wantAdaptiveFG;autoFG.setText(lab.wantAdaptiveFG?"FG adaptive":"FG fixed");});
-        LinearLayout prodRow=new LinearLayout(this);top.addView(prodRow);
+        LinearLayout prodRow=new LinearLayout(this);top.addView(prodRow);manualRows.add(prodRow);
         Button endurance=button(prodRow,"Endurance 180s");endurance.setOnClickListener(v->{if(lab.pipeTesting)lab.pipeCancel=true;else lab.enduranceRequested=true;});
         Button metadata=button(prodRow,"Meta private");metadata.setOnClickListener(v->{lab.wantSharedMeta=!lab.wantSharedMeta;metadata.setText(lab.wantSharedMeta?"Meta shared":"Meta private");});
         root.addView(surface,new LinearLayout.LayoutParams(-1,0,1));
@@ -106,13 +107,13 @@ public final class MainActivity extends Activity {
         for(Display.Mode m:display.getSupportedModes())if(m.getPhysicalWidth()==current.getPhysicalWidth()&&m.getPhysicalHeight()==current.getPhysicalHeight()&&m.getRefreshRate()>best.getRefreshRate())best=m;
         a.preferredDisplayModeId=best.getModeId();a.preferredRefreshRate=best.getRefreshRate();getWindow().setAttributes(a);
     }
-    void setSuiteUi(boolean busy){suiteUi=busy;for(Button b:manualButtons)b.setEnabled(!busy);if(reportButton!=null)reportButton.setEnabled(!busy);suiteButton.setText(busy?"СТОП / АВТОТЕСТ":"АВТОТЕСТ / СТАРТ");suiteButton.setEnabled(true);if(busy)testProgress.setProgress(0);}
-    void showReport(String data){new android.app.AlertDialog.Builder(this).setTitle("MobFGSR v27 — отчёт").setMessage(data).setPositiveButton("Закрыть",null).setNeutralButton("Копировать",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(android.content.ClipData.newPlainText("MobFGSR",data));}).show();}
+    void setSuiteUi(boolean busy){suiteUi=busy;for(View v:manualRows)v.setVisibility(busy?View.GONE:View.VISIBLE);status.setLines(busy?2:6);for(Button b:manualButtons)b.setEnabled(!busy);if(reportButton!=null)reportButton.setEnabled(!busy);suiteButton.setText(busy?"СТОП / АВТОТЕСТ":"АВТОТЕСТ / СТАРТ");suiteButton.setEnabled(true);if(busy)testProgress.setProgress(0);}
+    void showReport(String data){new android.app.AlertDialog.Builder(this).setTitle("MobFGSR v28 — отчёт").setMessage(data).setPositiveButton("Закрыть",null).setNeutralButton("Копировать",(d,w)->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(android.content.ClipData.newPlainText("MobFGSR",data));}).show();}
     void banner(String message,int progress){runOnUiThread(()->{testBanner.setText(message);testProgress.setProgress(Math.max(0,Math.min(1000,progress)));});}
     void suiteFinished(String data,boolean success){runOnUiThread(()->{getPreferences(MODE_PRIVATE).edit().putString("suite_report",data).apply();WindowManager.LayoutParams a=getWindow().getAttributes();a.preferredDisplayModeId=savedDisplayMode;a.preferredRefreshRate=savedRefresh;getWindow().setAttributes(a);setSuiteUi(false);testBanner.setText(success?"ГОТОВО — полный отчёт. Нажмите «Отчёт» для копирования.":"ОСТАНОВЛЕНО — частичный отчёт сохранён.");if(success)testProgress.setProgress(1000);if(resumed&&!isFinishing())showReport(data);});}
 
     private Button button(LinearLayout row,String s){Button b=new Button(this);b.setText(s);b.setTextSize(11);b.setMinHeight(0);b.setMinimumHeight(0);row.addView(b,new LinearLayout.LayoutParams(0,-2,1));manualButtons.add(b);return b;}
-    void report(String s){if(lab!=null)lab.lastReport=s;runOnUiThread(()->{thermalSample();status.setText(s);});}
+    void report(String s){if(lab!=null)lab.lastReport=s;runOnUiThread(()->{thermalSample();status.setText(suiteUi?s.split("\\n",2)[0]:s);});}
     @Override protected void onResume(){super.onResume();resumed=true;Choreographer.getInstance().postFrameCallback(vsyncCallback);if(surface!=null)surface.onResume();}
     @Override protected void onPause(){resumed=false;Choreographer.getInstance().removeFrameCallback(vsyncCallback);vsyncTime=0;if(surface!=null){surface.queueEvent(()->{if(lab!=null)lab.pauseDual();});surface.onPause();}super.onPause();}
 
@@ -156,7 +157,8 @@ public final class MainActivity extends Activity {
         volatile int wantPace=0;int appliedPace=0,shortFrames=0;
         volatile String lastReport="No results yet",finalReport="";
         volatile boolean suiteRequested=false,suiteCancel=false;
-        AutoSuite suite;boolean suiteCooling=false,suitePreparing=false,suiteLaunch=false;long suiteSince=0,suiteUiAt=0;int suiteBattery=-1;int[] suiteSavedInts;boolean[] suiteSavedBools;final StringBuilder suiteLog=new StringBuilder();
+        boolean wantTransformCache=false,wantValidation=false;TransformCache transformCache;
+        AutoSuite suite;ImageValidation baselineValidation,sharedValidation;boolean sharedExact=false,cacheExact=false;boolean suiteCooling=false,suitePreparing=false,suiteLaunch=false;long suiteSince=0,suiteUiAt=0;int suiteBattery=-1;int[] suiteSavedInts;boolean[] suiteSavedBools;final StringBuilder suiteLog=new StringBuilder();
         final FrameControl.Clock clock=new FrameControl.Clock();
         final FrameControl.Policy policy=new FrameControl.Policy();
         int savedTier,activeEpoch=0,realSamples=0,fgSamples=0;
@@ -477,7 +479,8 @@ public final class MainActivity extends Activity {
             GLES30.glClearBufferfv(GLES30.GL_COLOR,0,clearColor,0);
             GLES30.glClearBufferfv(GLES30.GL_COLOR,1,clearId,0);
             GLES30.glClearBufferfv(GLES30.GL_DEPTH,0,clearDepth,0);
-            scene=programFor(kind);GLES30.glUseProgram(scene);
+            if(transformCache!=null)transformCache.prepare(now,prev,hist!=null&&kind!=0);
+            scene=transformCache==null?programFor(kind):transformCache.programs[kind];GLES30.glUseProgram(scene);
             float[] currentMatrix=matrix(now,angle);GLES30.glUniformMatrix4fv(u(scene,"vp"),1,false,currentMatrix,0);
             if(activeGeom==3&&compactAvailable)Geometry.planes(currentMatrix,kind==0?jx:0,kind==0?jy:0,frustumPlanes);
             GLES30.glUniformMatrix4fv(u(scene,"oldVP"),1,false,matrix(prev,prevAngle),0);
@@ -501,6 +504,7 @@ public final class MainActivity extends Activity {
                     GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER,compactVbo);GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER,Geometry.MAX*4,null,GLES30.GL_STREAM_DRAW);GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER,0,count*4,visibleBuffer);
                 }else GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER,instanceVbo);
                 GLES30.glVertexAttribPointer(2,1,GLES30.GL_FLOAT,false,4,0);
+                if(transformCache!=null)transformCache.bind();
                 GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER,g==1?indexOriginal:indexOutward);
                 GLES30.glDrawElementsInstanced(GLES30.GL_TRIANGLES,indexCount,GLES30.GL_UNSIGNED_SHORT,0,count);
                 GLES30.glDisable(GLES30.GL_CULL_FACE);
@@ -561,7 +565,7 @@ public final class MainActivity extends Activity {
             int next=policy.choose(tier,maxTier,n,load,owner.thermal,stress,measured||dt>0);
             if(next!=tier){tier=next;changes++;lastSwitch=n;resetLive();policy.switched(n);}
         }
-        String pipeSignature(){return profileKey()+":"+mode+":"+wantShader+":"+wantGeom+":"+wantPace+":"+automatic+":"+wantLiveTimer+":"+wantDynamicSR+":"+wantGrid+":"+wantAdaptiveFG+":"+wantSharedMeta;}
+        String pipeSignature(){return profileKey()+":"+mode+":"+wantShader+":"+wantGeom+":"+wantPace+":"+automatic+":"+wantLiveTimer+":"+wantDynamicSR+":"+wantGrid+":"+wantAdaptiveFG+":"+wantSharedMeta+":"+wantTransformCache+":"+wantValidation;}
         float frameRefresh(){return pipeTesting?testRefresh:owner.refresh;}
         float frameYaw(){return pipeTesting?testYaw:yaw;}
         void resetQueue(){
@@ -580,7 +584,7 @@ public final class MainActivity extends Activity {
             intervalN=intervalPos=0;frames=reals=callbacks=late=shortFrames=0;reportStart=n;
         }
         void beginSuite(long n){
-            suiteRequested=false;finalReport="";suite=new AutoSuite();suitePreparing=true;suiteCooling=false;suiteLaunch=false;suiteSince=n;suiteUiAt=0;suiteBattery=owner.batteryTemp;suiteLog.setLength(0);
+            suiteRequested=false;finalReport="";suite=new AutoSuite();suitePreparing=true;suiteCooling=false;suiteLaunch=false;suiteSince=n;suiteUiAt=0;suiteBattery=owner.batteryTemp;suiteLog.setLength(0);baselineValidation=sharedValidation=null;sharedExact=cacheExact=false;
             suiteSavedInts=new int[]{mode,resolutionChoice,objectChoice,detailChoice,lightChoice,baseChoice,multChoice,wantShader,wantGeom,wantPace,wantPipe};
             suiteSavedBools=new boolean[]{automatic,stress,wantLiveTimer,wantDynamicSR,wantGrid,wantAdaptiveFG,wantSharedMeta,wantCpuLights,wantFastGather};
             suiteLog.append("Device: ").append(Build.MODEL).append(" | GPU ").append(renderer).append(" | Android ").append(Build.VERSION.RELEASE).append("\nPreset: SR+FG | 2400x1080 | 4096 objects | mesh 2 | 48 lights | 30 base | Stress on | Spec CPU | Backface | Grid | Timer on | FG fixed\n");
@@ -588,16 +592,16 @@ public final class MainActivity extends Activity {
         }
         void configureSuite(){
             mode=4;resolutionChoice=3;objectChoice=2;detailChoice=1;lightChoice=3;baseChoice=0;multChoice=suite.load()?0:2;
-            wantShader=4;wantGeom=3;wantPace=0;wantPipe=0;automatic=suite.load();stress=true;wantLiveTimer=true;wantDynamicSR=true;wantGrid=true;wantAdaptiveFG=false;wantSharedMeta=suite.shared();wantCpuLights=true;wantFastGather=false;
-            suiteLog.append("\n--- ").append(AutoSuite.NAMES[suite.stage]).append(" ---\nStart battery ").append(owner.batteryTemp<0?"n/a":String.format(Locale.US,"%.1f C",owner.batteryTemp/10f)).append("\n");
-            if(suite.load())loadRequested=true;else enduranceRequested=true;
+            wantShader=4;wantGeom=3;wantPace=0;wantPipe=0;automatic=suite.load();stress=true;wantLiveTimer=true;wantDynamicSR=true;wantGrid=true;wantAdaptiveFG=false;wantSharedMeta=suite.shared()&&(!suite.load()||sharedExact);wantTransformCache=suite.cache()&&(!suite.load()||cacheExact&&sharedExact);wantValidation=!suite.load();wantCpuLights=true;wantFastGather=false;
+            suiteLog.append("\n--- ").append(AutoSuite.NAMES[suite.stage]).append(" ---\nActual Meta ").append(wantSharedMeta?"shared":"private").append(" | GPU cache ").append(wantTransformCache?"on":"off").append("\nStart battery ").append(owner.batteryTemp<0?"n/a":String.format(Locale.US,"%.1f C",owner.batteryTemp/10f)).append("\n");
+            if(suite.load())loadRequested=true;else soakRequested=true;
             suiteLaunch=true;suitePreparing=false;suiteCooling=false;
         }
         void finishSuite(String reason){
             if(suite==null)return;
             boolean complete=reason.equals("Complete");
-            String data="MobFGSR AutoSuite v27 | "+reason+" | completed "+Math.min(suite.stage,AutoSuite.SECONDS.length)+"/"+AutoSuite.SECONDS.length+"\n"+suiteLog;
-            suite=null;suitePreparing=suiteCooling=suiteLaunch=false;suiteRequested=suiteCancel=false;finalReport=data;
+            String data="MobFGSR AutoSuite v28 | "+reason+" | completed "+Math.min(suite.stage,AutoSuite.SECONDS.length)+"/"+AutoSuite.SECONDS.length+"\n"+suiteLog;
+            suite=null;wantTransformCache=wantValidation=false;baselineValidation=sharedValidation=null;suitePreparing=suiteCooling=suiteLaunch=false;suiteRequested=suiteCancel=false;finalReport=data;
             stopDual();resetQueue();activePipe=-1;history=false;phase=0;clock.reset();nextDue=lastEmit=0;
             if(suiteSavedInts!=null){int[] a=suiteSavedInts;mode=a[0];resolutionChoice=a[1];objectChoice=a[2];detailChoice=a[3];lightChoice=a[4];baseChoice=a[5];multChoice=a[6];wantShader=a[7];wantGeom=a[8];wantPace=a[9];wantPipe=a[10];}
             if(suiteSavedBools!=null){boolean[] a=suiteSavedBools;automatic=a[0];stress=a[1];wantLiveTimer=a[2];wantDynamicSR=a[3];wantGrid=a[4];wantAdaptiveFG=a[5];wantSharedMeta=a[6];wantCpuLights=a[7];wantFastGather=a[8];}
@@ -627,7 +631,7 @@ public final class MainActivity extends Activity {
             }
             if(n-suiteUiAt>=1000000000L){
                 suiteUiAt=n;owner.report(suitePreparing?"Preparing 120 Hz":"Cooling between tests");
-                owner.banner(suitePreparing?"Подготовка 120 Гц • "+elapsed+" / 8 с":"Охлаждение • этап "+(suite.stage+1)+"/3 • "+elapsed+" / 90 с",AutoSuite.progress(suite.stage,0));
+                owner.banner(suitePreparing?"Подготовка 120 Гц • "+elapsed+" / 8 с":"Охлаждение • этап "+(suite.stage+1)+"/"+AutoSuite.SECONDS.length • "+elapsed+" / 90 с",AutoSuite.progress(suite.stage,0));
             }
             blankBenchmarkScreen();return true;
         }
@@ -636,17 +640,23 @@ public final class MainActivity extends Activity {
             double elapsed=Math.max(0,(n-(measuring?testMeasureStart:testStageStart))*1e-9);
             int duration=measuring?(enduranceTesting?180:loadTesting?15:soakTesting?60:8):3;
             double stageElapsed=measuring?(loadTesting?loadStage*15+elapsed:elapsed):0;
-            String label=suite!=null?"Автотест "+(suite.stage+1)+"/3 • "+AutoSuite.NAMES[suite.stage]:enduranceTesting?"Endurance":loadTesting?"Load "+(loadStage+1)+"/3":rateTesting?"Rate "+(testStage+1)+"/5":soakTesting?"Stability":"Pipe A/B "+(testStage+1)+"/3";
-            String step=measuring?(loadTesting?new String[]{"Норма","Нагрузка ×3","Восстановление"}[loadStage]:"Измерение"):"Прогрев / подготовка";
+            String label=suite!=null?"Автотест "+(suite.stage+1)+"/"+AutoSuite.SECONDS.length • "+AutoSuite.NAMES[suite.stage]:enduranceTesting?"Endurance":loadTesting?"Load "+(loadStage+1)+"/3":rateTesting?"Rate "+(testStage+1)+"/5":soakTesting?"Stability":"Pipe A/B "+(testStage+1)+"/3";
+            String step=dual!=null&&!dual.initialized&&wantValidation?"Проверка 12 кадров":measuring?(loadTesting?new String[]{"Норма","Нагрузка ×3","Восстановление"}[loadStage]:"Измерение"):"Прогрев / подготовка";
             long passed=Math.min(duration,(long)elapsed),left=Math.max(0,duration-passed);
             int progress=suite!=null?AutoSuite.progress(suite.stage,stageElapsed):(int)Math.min(1000,1000*elapsed/duration);
             owner.banner(label+"\n"+step+" • "+passed+"/"+duration+" с • осталось "+left+" с",progress);
         }
         void finishPipeTest(String reason){
+            if(suite!=null&&dual!=null&&!suite.load()){
+                ImageValidation v=dual.validation;
+                if(suite.stage==0){baselineValidation=v;suiteLog.append("Validation baseline: ").append(v==null?"unavailable":"12 deterministic RGBA frames captured").append("\n");}
+                else if(suite.stage==1){sharedValidation=v;sharedExact=ImageValidation.exact(baselineValidation,v);suiteLog.append("Private vs Shared: ").append(ImageValidation.compare(baselineValidation,v)).append(" | exact gate ").append(sharedExact?"PASS":"FAIL").append("\n");}
+                else if(suite.stage==2){cacheExact=ImageValidation.exact(sharedValidation,v);suiteLog.append("Shared vs Cached: ").append(ImageValidation.compare(sharedValidation,v)).append(" | exact gate ").append(cacheExact?"PASS":"FAIL").append("\n");}
+            }
             String partial=!reason.equals("Complete")&&measuring? "\nPartial stage (not complete) | "+pipeTrial.report(Math.max(.001,(System.nanoTime()-testMeasureStart)*1e-9),activePipe>0)+gpuDescription()+"\n"+vsyncTrial.report():"";
             boolean soak=soakTesting,load=loadTesting,rate=rateTesting,endurance=enduranceTesting;boolean keep=suite==null&&soak&&!rate&&reason.equals("Complete")&&wantPipe==0&&dual!=null&&activePipe==5;
             pipeTesting=false;soakTesting=false;loadTesting=false;rateTesting=false;rateQuality=false;enduranceTesting=false;pipeCancel=false;pipeTestRequested=false;soakRequested=false;loadRequested=false;rateRequested=false;enduranceRequested=false;measuring=false;
-            StringBuilder b=new StringBuilder((endurance?"Production endurance v27":rate?"Rate sweep v27":load?"Adaptive load v27":soak?"Production stability v27":"Dual Pipeline A/B v27")+" | "+reason);
+            StringBuilder b=new StringBuilder((endurance?"Production endurance v28":rate?"Rate sweep v28":load?"Adaptive load v28":soak?"Production stability v28":"Dual Pipeline A/B v28")+" | "+reason);
             b.append(String.format(Locale.US," | %s | refresh reference %.2f Hz",endurance?"180s full quality 120 target":rate?"60/90/120; 120 depth comparison":load?"45s load test":soak?"60s test":"stage "+(testStage+1)+"/3",testRefresh));
             for(int i=0;i<(load?3:testResults.length);i++){String result=load?loadResults[i]:testResults[i];if(result!=null)b.append("\n").append(result);}
             if(endurance){b.append("\n").append(enduranceLog);b.append(String.format(Locale.US,"Thermal range %s..%s | battery range %s..%s C",endThermalMax<0?"n/a":Integer.toString(endThermalMin),endThermalMax<0?"n/a":Integer.toString(endThermalMax),endBatteryMax<0?"n/a":String.format(Locale.US,"%.1f",endBatteryMin/10f),endBatteryMax<0?"n/a":String.format(Locale.US,"%.1f",endBatteryMax/10f)));}
@@ -668,7 +678,7 @@ public final class MainActivity extends Activity {
             String stop=FramePipeline.stopReason(pipeCancel,suite==null&&soakTesting&&!enduranceTesting&&owner.thermal==3?2:owner.thermal,strictRequested,benchRequested,testSignature,pipeSignature());
             if(stop!=null){finishPipeTest("Stopped: "+stop);return;}
             testRefreshMin=Math.min(testRefreshMin,owner.refresh);testRefreshMax=Math.max(testRefreshMax,owner.refresh);
-            if((rateTesting||soakTesting||testStage>0)&&(dual==null||!dual.initialized)){if(dual!=null&&n-dual.createdNanos>15000000000L){dualUnavailable=true;finishPipeTest("Producer initialization timeout");return;}testStageStart=n;return;}
+            if((rateTesting||soakTesting||testStage>0)&&(dual==null||!dual.initialized)){if(dual!=null&&n-dual.createdNanos>(wantValidation?60000000000L:15000000000L)){dualUnavailable=true;finishPipeTest("Producer initialization timeout");return;}testStageStart=n;return;}
             if(!measuring&&n-testStageStart>=3000000000L){measuring=true;testMeasureStart=n;pipeTrial.reset();vsyncTrial.reset();presentProbe.reset();stageCounts=dual==null?null:dual.counts();stageDiagnostics=dual==null?null:dual.diagnostics();if(enduranceTesting){endThermalMin=99;endThermalMax=-1;endBatteryMin=9999;endBatteryMax=-1;endChunk=0;endShown=endMissed=endRepeat=0;endChunkStart=n;enduranceLog.setLength(0);}}
             if(enduranceTesting&&measuring){
                 if(owner.thermal>=0){endThermalMin=Math.min(endThermalMin,owner.thermal);endThermalMax=Math.max(endThermalMax,owner.thermal);}
@@ -681,13 +691,13 @@ public final class MainActivity extends Activity {
             }
             if(loadTesting&&measuring&&n-testMeasureStart>=15000000000L){
                 double secs=(n-testMeasureStart)*1e-9;
-                loadResults[loadStage]=(loadStage==0?"Normal":loadStage==1?"Artificial x3 render":"Recovery")+" | "+pipeTrial.report(secs,true)+gpuDescription()+"\n"+vsyncTrial.report()+"\n"+presentProbe.report()+"\n"+dual.distribution(stageCounts)+"\n"+dual.diagnosticReport(stageDiagnostics)+"\n"+dual.memoryReport();
+                loadResults[loadStage]=(loadStage==0?"Normal":loadStage==1?"Artificial x3 render":"Recovery")+" | "+pipeTrial.report(secs,true)+gpuDescription()+"\n"+vsyncTrial.report()+"\n"+presentProbe.report()+"\n"+dual.distribution(stageCounts)+"\n"+dual.diagnosticReport(stageDiagnostics)+"\n"+dual.memoryReport()+" | surface "+w+"x"+h;
                 if(loadStage==2){finishPipeTest("Complete");return;}
                 loadStage++;dual.loadRepeat=loadStage==1?3:1;testMeasureStart=n;pipeTrial.reset();vsyncTrial.reset();presentProbe.reset();stageCounts=dual.counts();stageDiagnostics=dual.diagnostics();return;
             }
             if(!loadTesting&&measuring&&n-testMeasureStart>=(enduranceTesting?180000000000L:soakTesting?60000000000L:8000000000L)){
                 double seconds=(n-testMeasureStart)*1e-9;
-                testResults[testStage]=(rateTesting?(30*frameMultiplier())+" FPS FG x"+frameMultiplier()+" | "+(testStage==3?"Dual 2":testStage==4?"Predictive":"Dual 1"):soakTesting?"Production":testStage==0?"Direct":testStage==1?"Dual 1":"Dual 2")+" | "+pipeTrial.report(seconds,rateTesting||soakTesting||testStage!=0)+String.format(Locale.US," | refresh %.2f..%.2f Hz",testRefreshMin,testRefreshMax)+gpuDescription()+(dual==null?"":"\n"+vsyncTrial.report()+"\nMeasured stage "+dual.distribution(stageCounts)+"\n"+dual.diagnosticReport(stageDiagnostics)+"\n"+dual.memoryReport())+"\n"+presentProbe.report();
+                testResults[testStage]=(rateTesting?(30*frameMultiplier())+" FPS FG x"+frameMultiplier()+" | "+(testStage==3?"Dual 2":testStage==4?"Predictive":"Dual 1"):soakTesting?"Production":testStage==0?"Direct":testStage==1?"Dual 1":"Dual 2")+" | "+pipeTrial.report(seconds,rateTesting||soakTesting||testStage!=0)+String.format(Locale.US," | refresh %.2f..%.2f Hz",testRefreshMin,testRefreshMax)+gpuDescription()+(dual==null?"":"\n"+vsyncTrial.report()+"\nMeasured stage "+dual.distribution(stageCounts)+"\n"+dual.diagnosticReport(stageDiagnostics)+"\n"+dual.memoryReport()+" | surface "+w+"x"+h)+"\n"+presentProbe.report();
                 if(rateTesting&&testStage<3){stopDual();resetQueue();activePipe=-1;rateQuality=true;rateQualityIndex=0;measuring=false;java.util.Arrays.fill(rateMse,0);java.util.Arrays.fill(rateSsim,0);return;}
                 if(rateTesting&&testStage==4){finishPipeTest("Complete");return;}
                 if(soakTesting||(!rateTesting&&testStage==2)){finishPipeTest("Complete");return;}
@@ -721,7 +731,7 @@ public final class MainActivity extends Activity {
             return appliedLiveTimer&&timerSupported&&realSamples>0&&fgSamples>0?String.format(Locale.US," | GPU %.2f / %.2f ms",realGpu,fgGpu):" | GPU n/a";
         }
         void stopDual(){if(dual!=null){dual.close();dual=null;}owner.setVsyncDriven(false);dualSignature="";dualPending=0;dualLastPresent=0;}
-        void pauseDual(){if(pipeTesting)finishPipeTest("Activity paused");else if(suite!=null)finishSuite("Activity paused");else if(suiteRequested){suiteRequested=false;finalReport="MobFGSR AutoSuite v27 | Activity paused before start";owner.suiteFinished(finalReport,false);}stopDual();activePipe=-1;presentProbe.surfaceChanged();}
+        void pauseDual(){if(pipeTesting)finishPipeTest("Activity paused");else if(suite!=null)finishSuite("Activity paused");else if(suiteRequested){suiteRequested=false;finalReport="MobFGSR AutoSuite v28 | Activity paused before start";owner.suiteFinished(finalReport,false);}stopDual();activePipe=-1;presentProbe.surfaceChanged();}
         void dualFrame(long n,long period){
             owner.setVsyncDriven(wantGrid);
             String key=pipeSignature()+":"+activeVariant+":"+activeGeom+":"+period+":"+activePipe;
@@ -1038,7 +1048,7 @@ public final class MainActivity extends Activity {
         }
         static double percentile(double[] a,int n,double q){if(n==0)return 0;double[] v=java.util.Arrays.copyOf(a,n);java.util.Arrays.sort(v);return v[Math.max(0,(int)Math.ceil(n*q)-1)];}
         public void onDrawFrame(GL10 g){
-            if(failed||nativeT==null){if(suiteRequested){suiteRequested=false;finalReport="MobFGSR AutoSuite v27 | Renderer unavailable";owner.suiteFinished(finalReport,false);}return;}
+            if(failed||nativeT==null){if(suiteRequested){suiteRequested=false;finalReport="MobFGSR AutoSuite v28 | Renderer unavailable";owner.suiteFinished(finalReport,false);}return;}
             try{
                 if(suiteTick(System.nanoTime()))return;
                 if(benchmarkRunning){if(strictRunning)strictChunk();else benchChunk();return;}
